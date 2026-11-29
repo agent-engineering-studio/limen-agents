@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The agent eval, ported from ispra-idrogeo (removed there in 0.17.0 with
+  its MCP server): `evals/`, not shipped in the package. 31 questions on the
+  ISPRA data, the truth recomputed live on every run, graded on correctness,
+  citation of ISPRA and use of the number check. Claude answers through
+  `create_server(extra_tools=...)`, with the readings of
+  `ispra_idrogeo.facts` added as thin tools inside `evals/`. `make eval`
+  runs it live (paid; the key only from `ANTHROPIC_API_KEY`; models
+  `claude-sonnet-5-5` by default, or `claude-opus-5-5`); `make eval-dry`
+  runs it offline with an oracle and fixture truths, and CI runs that.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

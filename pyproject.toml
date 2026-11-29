@@ -76,7 +76,7 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "ARG", "PTH", "RUF"]
 
 [tool.mypy]
 strict = true
-files = ["src"]
+files = ["src", "evals"]
 
 [[tool.mypy.overrides]]
 module = ["a2a.*", "anthropic.*", "openai.*"]
@@ -84,6 +84,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # the evals/ package (not shipped)
 addopts = "--strict-markers"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

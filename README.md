@@ -123,6 +123,17 @@ Each builder gets the `LlmConfig`; a provider not named there gets the library's
 
 `unknown_numbers(text, source)` gives the numbers of a text that are not in the message the model received. `evaluate_briefing` adds the rules of a public briefing: length, no lists, no alarm terms, no orders to the reader. These are pure functions, with no model.
 
+## Agent eval
+
+[`evals/`](evals/README.md) measures Claude answering through this server: 31 questions on the ISPRA data (an area's hazard and exposure, rankings, landslide counts, a point, monitoring, code meanings, three traps), each graded against a truth recomputed from the live IdroGEO API on every run, plus whether the answer cites ISPRA and whether the model checked its numbers. The eval builds its server with `create_server(extra_tools=...)`, adding the readings of `ispra_idrogeo.facts`; those tools are not in the package.
+
+```bash
+make eval-dry                    # offline: an oracle in place of Claude, no key, $0; CI runs it
+ANTHROPIC_API_KEY=… make eval ARGS="--limit 5"   # live pilot, about $0.25 on claude-sonnet-5-5
+```
+
+The key is read only from `ANTHROPIC_API_KEY`. All 31 cases cost about $1.50 on `claude-sonnet-5-5` (the default) and twice that on `claude-opus-5-5` (`ARGS="--model claude-opus-5-5"`); the report gives the measured cost.
+
 ## Limits
 
 - **Some sources need set-up.** Without a CLMS key `ground_motion` answers with an error that names the variables, and without a filled GloFAS store `river_discharge` does the same; in `evidence` those readings are left out. The first EGMS read of a point downloads its tile, about 60 MB.

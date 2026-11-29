@@ -16,3 +16,6 @@ site/
 
 # Keys and local settings (.env.example is the list of what can go in it)
 .env
+
+# The agent eval's results (make eval)
+/.claude/hillclimb/
