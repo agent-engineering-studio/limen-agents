@@ -38,6 +38,9 @@ Each tool reads a library through `limen_core.evidence`:
 - `earthquakes_near`: earthquakes and the ground shaking they caused (INGV ShakeMap);
 - `fire_danger`: fire danger (EFFIS);
 - `fires_in_area`: fires seen from space (NASA FIRMS);
+- `river_discharge`: the GloFAS river discharge and forecast peak of the place stored nearest a point (glofas-ewds; reads the store filled beforehand with `glofas-ewds`, no key);
+- `flood_activations`: the Copernicus EMS Rapid Mapping activations of a country over the last days (copernicus-ems; public, no key);
+- `ground_motion`: the EGMS ground velocity at a point (egms-client; needs a CLMS service key in `EGMS_SERVICE_KEY` or `EGMS_SERVICE_KEY_FILE`, read from the environment only);
 - `evidence`: every reading a Limen analyst gets for a hazard on some places;
 - `check_numbers`: the numbers of a text that are not in the results.
 
@@ -116,7 +119,8 @@ Ollama is chosen only explicitly. A `MonthlyBudget` over a store you provide cap
 
 ## Limits
 
-- **Some library tools are not here yet.** The MCP server covers the readings of `limen_core.evidence`. River discharge (glofas-ewds), the EMS flood maps (copernicus-ems) and ground motion (egms-client) will follow.
+- **Some sources need set-up.** Without a CLMS key `ground_motion` answers with an error that names the variables, and without a filled GloFAS store `river_discharge` does the same; in `evidence` those readings are left out. The first EGMS read of a point downloads its tile, about 60 MB.
+- **Flood activations are by country.** The Rapid Mapping list has no geometry; the observed water of one activation is in copernicus-ems (`water_over_a_place`, `activation_summary`), not a tool here yet.
 - **No model is called by this package unless you configure one.** The default A2A answer is deterministic.
 - **The faithfulness check finds invented numbers, not misplaced ones.** A true number said of the wrong thing passes it.
 - **The servers have no authentication.** They listen on 127.0.0.1; see [SECURITY.md](SECURITY.md).
@@ -124,4 +128,4 @@ Ollama is chosen only explicitly. A `MonthlyBudget` over a store you provide cap
 
 ## Licence
 
-Apache-2.0. The data read by the tools keep their own licences: DPC and IFFI CC BY-SA 4.0, INGV, EFFIS and NASA FIRMS as stated in each answer.
+Apache-2.0. The data read by the tools keep their own licences: DPC and IFFI CC BY-SA 4.0; INGV, EFFIS, NASA FIRMS, GloFAS, Copernicus EMS and EGMS as stated in each answer.

@@ -57,13 +57,16 @@ HTTP_PORT = 8790
 
 HEADER = """\
 Limen's tools on the open data of Italy: radar rain (DPC), landslides (ISPRA),
-earthquakes (INGV), fire danger (EFFIS), fires seen from space (NASA FIRMS).
+earthquakes (INGV), fire danger (EFFIS), fires seen from space (NASA FIRMS),
+river discharge (GloFAS, Copernicus), flood activations (Copernicus EMS Rapid
+Mapping), ground motion (EGMS, Copernicus).
 
 Rules for whoever answers with these tools:
 
 - Every number you give must come from a tool result. Do not estimate, add up
   or extrapolate numbers yourself. check_numbers says which numbers of a text
-  are not in the results.
+  are not in the results; where a source's rules below name a check function
+  of its library, use check_numbers.
 - null means not measured, never zero.
 - Nothing here is an alert. The official alert is the criticality bulletin of
   the Civil Protection and of the Region; for danger to people, point to 112.
@@ -74,33 +77,44 @@ The rules of each source follow.
 
 def default_instructions() -> str:
     """The header and the ``ANSWER_RULES`` of every library the tools read."""
+    from copernicus_ems.facts import ANSWER_RULES as EMS
     from dpc_radar.facts import ANSWER_RULES as RADAR
     from effis_client import ANSWER_RULES as EFFIS
+    from egms_client import ANSWER_RULES as EGMS
     from firms_client import ANSWER_RULES as FIRMS
+    from glofas_ewds import ANSWER_RULES as GLOFAS
     from ingv_shakemap import ANSWER_RULES as INGV
     from ispra_idrogeo import ANSWER_RULES as ISPRA
 
-    return "\n\n".join([HEADER, RADAR, ISPRA, INGV, EFFIS, FIRMS])
+    return "\n\n".join([HEADER, RADAR, ISPRA, INGV, EFFIS, FIRMS, GLOFAS, EMS, EGMS])
 
 
 def _errors() -> tuple[type[BaseException], ...]:
-    """The exceptions that are a refusal or an outage, not a bug."""
+    """The exceptions that are a refusal, an outage or a source not set up, not a bug."""
     import httpx
+    from copernicus_ems import EmsError
     from dpc_radar import DpcRadarError
     from effis_client import EffisError
+    from egms_client import EgmsError
     from firms_client import FirmsError
+    from glofas_ewds import GlofasEwdsError
     from ingv_shakemap import IngvError
     from ispra_idrogeo import IdrogeoError
+    from limen_core.evidence import SourceNotConfiguredError
 
     return (
         ValueError,
         TimeoutError,
         httpx.HTTPError,
+        SourceNotConfiguredError,
         DpcRadarError,
         EffisError,
         FirmsError,
         IngvError,
         IdrogeoError,
+        GlofasEwdsError,
+        EmsError,
+        EgmsError,
     )
 
 
@@ -130,7 +144,7 @@ def create_server(
     """The server, with the library tools and ``extra_tools``.
 
     ``instructions`` replaces the default ones (:func:`default_instructions`).
-    ``evidence_tools=False`` leaves out the eight tools on the open data, and
+    ``evidence_tools=False`` leaves out the eleven tools on the open data, and
     opens no client: the server is then only the application's tools.
     ``extensions`` are MCP extensions (SEP-2133), such as new request methods.
     """
@@ -263,6 +277,69 @@ def create_server(
         )
         return result
 
+    async def river_discharge(lon: float, lat: float, within_km: float = 10) -> dict[str, Any]:
+        """The GloFAS river discharge of the place stored nearest a point (glofas-ewds).
+
+        The place's river and how far to trust it, the last day of discharge
+        against its history, the forecast peak and its return period. Read from
+        the GloFAS store on this machine, filled beforehand with ``glofas-ewds``;
+        an error when no place is stored within ``within_km``.
+        """
+        result: dict[str, Any] = await read(
+            "river_discharge",
+            Ask(
+                "river_discharge",
+                datetime.now(UTC),
+                {"within_km": within_km},
+                cell=_point(lon, lat),
+            ),
+        )
+        return result
+
+    async def flood_activations(
+        country: str = "Italy",
+        days: int = 30,
+        until: str | None = None,
+        limit: int = 5,
+        categories: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """The Copernicus EMS Rapid Mapping activations of a country, newest first.
+
+        Those whose event falls in the ``days`` before ``until`` (YYYY-MM-DD,
+        default today), in ``categories`` (default Flood and Storm: floods are
+        often filed as Storm). An activation maps observed water, not a forecast.
+        """
+        try:
+            at = _day(until)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        params: dict[str, Any] = {"country": country, "days": days, "limit": limit}
+        if categories:
+            params["categories"] = categories
+        result: dict[str, Any] = await read(
+            "flood_activations", Ask("flood_activations", at, params)
+        )
+        return result
+
+    async def ground_motion(
+        lon: float, lat: float, component: str = "U", release: str | None = None
+    ) -> dict[str, Any]:
+        """The EGMS ground velocity (mm/year) of the 100 m cell at a point, with its reliability.
+
+        ``component`` U is vertical (negative: down), E east-west. ``release``
+        defaults to the latest. Needs a CLMS service key on the server
+        (``EGMS_SERVICE_KEY`` or ``EGMS_SERVICE_KEY_FILE``); the first read of
+        a point downloads its tile, about 60 MB, once.
+        """
+        params: dict[str, Any] = {"component": component}
+        if release:
+            params["release"] = release
+        result: dict[str, Any] = await read(
+            "ground_motion",
+            Ask("ground_motion", datetime.now(UTC), params, cell=_point(lon, lat)),
+        )
+        return result
+
     async def evidence(
         hazard: str,
         cells: list[dict[str, Any]],
@@ -308,6 +385,9 @@ def create_server(
         earthquakes_near,
         fire_danger,
         fires_in_area,
+        river_discharge,
+        flood_activations,
+        ground_motion,
         evidence,
         check_numbers,
     ]
