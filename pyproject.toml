@@ -1,6 +1,6 @@
 [project]
 name = "limen-agents"
-version = "0.2.0"
+version = "0.3.0"
 description = "The AI module of Limen: LLM providers with a budget, faithfulness checks, the one MCP server over the open-data libraries, and an A2A agent"
 readme = "README.md"
 requires-python = ">=3.12"

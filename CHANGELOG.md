@@ -6,6 +6,34 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+### Added
+
+- `choose(config, *, sdk_available=None, on_event=None)` names the provider a
+  `LlmConfig` selects, without building it: the same order and checks as
+  `resolve`.
+- `resolve(..., builders=...)`: a mapping from provider to a function of the
+  `LlmConfig` that builds the factory. A provider named there is built by the
+  application, with its own factories; the others by `build`. `resolve` also
+  takes `sdk_available` and `on_event`, passed to `choose`.
+- `on_event(event, provider)` receives each decision (`llm.resolver.explicit`,
+  `llm.resolver.autodetect`, `llm.resolver.sdk_missing`,
+  `llm.resolver.fallback`) in place of the module's logger.
+- `MissingCredentialsError`, a `LlmFactoryError` with `provider` and `missing`,
+  raised when an explicit provider has no credentials, so an application can
+  reword it.
+
+### Changed
+
+- The resolver now logs `llm.resolver.autodetect` when a key selects its
+  provider.
+
+### Compatibility
+
+- Calls written for 0.2 work unchanged: the new arguments are keywords with
+  defaults, and the error messages are the same.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added
