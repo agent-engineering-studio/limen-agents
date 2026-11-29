@@ -1,0 +1,203 @@
+"""The MCP server and the A2A agent, in process, with the libraries faked at the edge."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import httpx
+import pytest
+from limen_core.evidence import Clients
+from mcp.client import Client
+
+from limen_ai import __version__
+from limen_ai.a2a import USAGE, agent_card, create_app, evidence_answer
+from limen_ai.checks import evaluate_briefing, unknown_numbers
+from limen_ai.mcp_server import create_server, instructions
+
+
+class _Fake:
+    async def __aenter__(self) -> _Fake:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        return None
+
+
+def _clients() -> Clients:
+    return Clients(radar=_Fake, idrogeo=_Fake, ingv=_Fake, http=_Fake)
+
+
+@pytest.fixture
+def libraries(monkeypatch: pytest.MonkeyPatch) -> None:
+    import dpc_radar.facts as dpc
+    import effis_client.facts as effis
+    import firms_client.answers as firms
+    import ingv_shakemap.facts as shake
+    import ispra_idrogeo.facts as ispra
+    from dpc_radar import DpcRadarError
+
+    async def rain_at(self: Any, lon: float, lat: float, hours: int = 1) -> dict[str, Any]:
+        if hours == 2:
+            raise DpcRadarError("the DPC publishes the rain of [1, 3, 6, 12, 24] hours, not of 2")
+        return {"mm": 12.5, "hours": hours}
+
+    async def storm_now(self: Any, *box: float) -> dict[str, Any]:
+        return {"count": 1, "box": list(box)}
+
+    async def near(idrogeo: Any, lat: float, lon: float, radius_m: float, limit: int) -> Any:
+        return {"count": 3, "radius_m": radius_m}
+
+    async def history(self: Any, lon: float, lat: float, **kw: Any) -> Any:
+        return {"events": [], "within_km": kw["within_km"]}
+
+    async def danger(self: Any, lon: float, lat: float, *, day: str | None = None) -> Any:
+        return {"day": day}
+
+    async def fires(client: Any, country: str, year: int, bbox: list[float], **kw: Any) -> Any:
+        return {"country": country, "year": year}
+
+    monkeypatch.setattr(dpc.Facts, "rain_at", rain_at)
+    monkeypatch.setattr(dpc.Facts, "storm_now", storm_now)
+    monkeypatch.setattr(ispra, "landslides_near", near)
+    monkeypatch.setattr(shake.Facts, "history", history)
+    monkeypatch.setattr(effis.Facts, "danger", danger)
+    monkeypatch.setattr(firms, "fires_in_area", fires)
+
+
+def _data(result: Any) -> Any:
+    assert not result.is_error, result.content
+    if result.structured_content is not None:
+        return result.structured_content
+    return json.loads(result.content[0].text)
+
+
+def test_instructions_join_every_library_rule() -> None:
+    text = instructions()
+    for source in ("Protezione Civile", "ISPRA", "INGV", "EFFIS", "FIRMS"):
+        assert source in text
+
+
+@pytest.mark.usefixtures("libraries")
+async def test_the_mcp_tools_read_the_libraries() -> None:
+    async def assessments(aoi: str) -> dict[str, Any]:
+        """An application tool: Limen's own data."""
+        return {"aoi": aoi, "cells": 3}
+
+    server = create_server(clients=_clients, extra_tools=[assessments])
+    async with Client(server) as client:
+        names = {t.name for t in (await client.list_tools()).tools}
+        assert {
+            "rain_at",
+            "storms_now",
+            "landslides_near",
+            "earthquakes_near",
+            "fire_danger",
+            "fires_in_area",
+            "evidence",
+            "check_numbers",
+            "assessments",
+        } <= names
+        assert _data(await client.call_tool("rain_at", {"lon": 15.5, "lat": 38.2}))["mm"] == 12.5
+        assert _data(
+            await client.call_tool("storms_now", {"west": 1, "south": 2, "east": 3, "north": 4})
+        )["box"] == [1, 2, 3, 4]
+        assert (
+            _data(await client.call_tool("landslides_near", {"lat": 38, "lon": 15}))["count"] == 3
+        )
+        assert (
+            _data(await client.call_tool("earthquakes_near", {"longitude": 15, "latitude": 38}))[
+                "within_km"
+            ]
+            == 50
+        )
+        assert (
+            _data(
+                await client.call_tool("fire_danger", {"lon": 15, "lat": 38, "day": "2026-08-01"})
+            )["day"]
+            == "2026-08-01"
+        )
+        assert (
+            _data(
+                await client.call_tool(
+                    "fires_in_area", {"west": 1, "south": 2, "east": 3, "north": 4, "year": 2024}
+                )
+            )["year"]
+            == 2024
+        )
+        assert _data(await client.call_tool("assessments", {"aoi": "x"}))["cells"] == 3
+        got = _data(
+            await client.call_tool(
+                "evidence",
+                {
+                    "hazard": "flood",
+                    "cells": [{"id": "a", "lon": 15, "lat": 38}],
+                    "bbox": [1, 2, 3, 4],
+                },
+            )
+        )
+        assert [e["reading"] for e in got["evidence"]] == ["radar_rain", "radar_storms"]
+        assert "<evidence>" in got["text"]
+        checked = _data(
+            await client.call_tool(
+                "check_numbers", {"text": "12.5 mm, 99 frane", "source": "mm 12.5"}
+            )
+        )
+        assert checked == {"not_in_the_source": ["99"], "faithful": False}
+
+        refused = await client.call_tool("rain_at", {"lon": 15, "lat": 38, "hours": 2})
+        assert refused.is_error and "not of 2" in refused.content[0].text
+        bad_day = await client.call_tool("fire_danger", {"lon": 15, "lat": 38, "day": "ieri"})
+        assert bad_day.is_error and "YYYY-MM-DD" in bad_day.content[0].text
+        bad_cells = await client.call_tool("evidence", {"hazard": "flood", "cells": [{"id": "a"}]})
+        assert bad_cells.is_error
+
+
+def test_the_agent_card() -> None:
+    card = agent_card("http://127.0.0.1:8791/a2a")
+    assert card.name == "Limen" and card.version == __version__
+    assert card.supported_interfaces[0].url.endswith("/a2a")
+    assert [s.id for s in card.skills] == ["evidence"]
+
+
+def _send(text: str) -> dict[str, Any]:
+    return {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "SendMessage",
+        "params": {"message": {"messageId": "m1", "role": "ROLE_USER", "parts": [{"text": text}]}},
+    }
+
+
+async def _ask(app: Any, text: str) -> str:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        card = await c.get("/.well-known/agent-card.json")
+        assert card.status_code == 200 and card.json()["name"] == "Limen"
+        reply = await c.post("/a2a", json=_send(text), headers={"A2A-Version": "1.0"})
+    parts = reply.json()["result"]["message"]["parts"]
+    return str(parts[0]["text"])
+
+
+async def test_the_a2a_agent_answers_with_any_function() -> None:
+    async def echo(text: str) -> str:
+        return f"heard: {text}"
+
+    assert await _ask(create_app(echo), "ciao") == "heard: ciao"
+
+
+@pytest.mark.usefixtures("libraries")
+async def test_the_default_answer_is_the_evidence() -> None:
+    answer = evidence_answer(_clients)
+    assert await answer("not json") == USAGE
+    request = json.dumps({"hazard": "landslide", "cells": [{"id": "a", "lon": 15, "lat": 38}]})
+    text = await _ask(create_app(answer), request)
+    assert "<evidence>" in text and "radar_rain" in text
+    nothing = json.dumps({"hazard": "volcano", "cells": []})
+    assert "No source answered" in await answer(nothing)
+
+
+def test_checks() -> None:
+    assert unknown_numbers("caddero 48,6 mm e 3 frane", "rain 48.6 count 3") == []
+    assert unknown_numbers("caddero 50 mm", "rain 48.6") == ["50"]
+    short = evaluate_briefing("- emergenza", allowed_numbers=set())
+    assert not short.passed and any("emergenza" in v for v in short.violations)

@@ -1,0 +1,65 @@
+# The card of limen-ai for the software catalogue of Developers Italia.
+# Check it with: docker run --rm -i italia/publiccode-parser-go /dev/stdin < publiccode.yml
+publiccodeYmlVersion: "0"
+name: limen-ai
+url: "https://github.com/agent-engineering-studio/limen-ai.git"
+landingURL: "https://agentengineering.it/limen-ai/"
+releaseDate: "2026-11-29"
+softwareVersion: "0.1.0"
+platforms: [linux, mac, windows]
+categories: [data-analytics, knowledge-management]
+usedBy: []
+developmentStatus: development
+softwareType: library
+intendedAudience:
+  scope: [environment, emergency-services, local-authorities, science-and-technology]
+  countries: [IT]
+description:
+  it:
+    shortDescription: Il modulo di intelligenza artificiale di Limen, con un server MCP e un agente A2A
+    longDescription: >
+      limen-ai raccoglie l'intelligenza artificiale di Limen, un sistema aperto di preallerta per
+      frane, alluvioni e incendi in Italia. Dà accesso ai modelli linguistici di più fornitori
+      (Anthropic, OpenAI, Microsoft Foundry, Ollama, llama.cpp) dietro un'interfaccia sola, con un
+      tetto di spesa mensile. Controlla che ogni numero di un testo scritto da un modello venga dai
+      dati. Offre un unico server MCP con cui un assistente legge i dati aperti del progetto: la
+      pioggia radar della Protezione Civile, le frane dell'ISPRA, i terremoti dell'INGV, il pericolo
+      incendi di EFFIS e i fuochi visti dalla NASA. Espone Limen come agente A2A, che altri agenti
+      possono interrogare. Ogni risposta cita la fonte. Niente qui è un'allerta: l'allerta ufficiale
+      resta il bollettino di criticità del Dipartimento della Protezione Civile.
+    features:
+      - Fornitori di modelli linguistici dietro un'interfaccia sola, con tetto di spesa
+      - Controllo dei numeri di un testo contro i dati da cui è stato scritto
+      - Un server MCP sui dati aperti di pioggia, frane, terremoti e incendi
+      - Un agente A2A che risponde con le evidenze delle fonti
+  en:
+    shortDescription: The AI module of Limen, with an MCP server and an A2A agent
+    longDescription: >
+      limen-ai holds the artificial intelligence of Limen, an open early-warning system for
+      landslides, floods and wildfires in Italy. It gives access to language models from several
+      providers (Anthropic, OpenAI, Microsoft Foundry, Ollama, llama.cpp) behind one interface,
+      with a monthly spending cap. It checks that every number in a text written by a model comes
+      from the data. It offers one MCP server through which an assistant reads the project's open
+      data: the radar rain of the Civil Protection, the landslides of ISPRA, the earthquakes of
+      INGV, the fire danger of EFFIS and the fires seen by NASA. It exposes Limen as an A2A agent
+      that other agents can query. Every answer names its source. Nothing here is an alert: the
+      official alert stays the criticality bulletin of the Civil Protection Department.
+    features:
+      - Language model providers behind one interface, with a spending cap
+      - A check of the numbers of a text against the data it was written from
+      - One MCP server on the open data of rain, landslides, earthquakes and fires
+      - An A2A agent that answers with the evidence of the sources
+legal:
+  license: Apache-2.0
+  mainCopyrightOwner: Agent Engineering Studio
+maintenance:
+  type: community
+  contacts:
+    - name: Giuseppe Zileni
+localisation:
+  localisationReady: true
+  availableLanguages: [it, en]
+IT:
+  countryExtensionVersion: "1.0"
+  riuso:
+    codiceIPA: ""   # empty until the software belongs to a public administration

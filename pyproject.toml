@@ -1,0 +1,96 @@
+[project]
+name = "limen-ai"
+version = "0.1.0"
+description = "The AI module of Limen: LLM providers with a budget, faithfulness checks, the one MCP server over the open-data libraries, and an A2A agent"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Giuseppe Zileni", email = "giuseppe.zileni@gmail.com" },
+]
+keywords = ["llm", "mcp", "a2a", "agents", "open-data", "civil-protection", "limen"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+dependencies = [
+    "httpx>=0.27",
+    "limen-core~=0.7.0",
+]
+
+[project.optional-dependencies]
+# The cloud providers' SDKs: Anthropic (also on Foundry) and OpenAI (also Azure).
+providers = ["anthropic>=0.105", "openai>=1.55"]
+# The MCP server over the open-data libraries (limen-ai-mcp).
+mcp = ["mcp>=2.3", "limen-core[evidence]~=0.7.0"]
+# The A2A agent (limen-ai-a2a).
+a2a = ["a2a-sdk[http-server]>=1.3", "uvicorn>=0.30"]
+
+[project.scripts]
+limen-ai-mcp = "limen_ai.mcp_server:main"
+limen-ai-a2a = "limen_ai.a2a:main"
+
+[project.urls]
+Homepage = "https://github.com/agent-engineering-studio/limen-ai"
+Issues = "https://github.com/agent-engineering-studio/limen-ai/issues"
+Documentation = "https://agentengineering.it/limen-ai/"
+Changelog = "https://github.com/agent-engineering-studio/limen-ai/blob/main/CHANGELOG.md"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "limen-ai[providers,mcp,a2a]",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "respx>=0.21",
+    "ruff>=0.8",
+]
+docs = [
+    "zensical>=0.1.0",
+    "mkdocstrings[python]>=0.26",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "ARG", "PTH", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ARG", "B018", "E501"]
+# The chat clients and budgets take every argument of their Protocol.
+"src/limen_ai/llm/**" = ["ARG002"]
+"src/limen_ai/checks.py" = ["RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["a2a.*", "anthropic.*", "openai.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["limen_ai"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true

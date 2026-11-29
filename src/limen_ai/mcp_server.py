@@ -1,0 +1,304 @@
+"""The one MCP server of the project: the open-data libraries as tools for an assistant.
+
+The libraries have no servers of their own: they handle data. This server
+gives an assistant their readings, through :mod:`limen_core.evidence`, the one
+place where the project reaches them. An application adds its own tools (its
+assessments, its alerts) with ``extra_tools``.
+
+Every answer names its source and the time of the data. The instructions the
+model receives are the rules of each library (``ANSWER_RULES``), joined: the
+model words the answer, it does not compute it.
+
+Needs the ``mcp`` extra. ``limen-ai-mcp`` serves on standard input and output;
+``limen-ai-mcp --http`` on ``127.0.0.1``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime, time
+from typing import Any
+
+from limen_core.evidence import READINGS, Ask, Cell, Clients, gather, plan, render
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from limen_ai.checks import unknown_numbers
+
+log = logging.getLogger(__name__)
+
+#: Every tool here reads open data on the network and changes nothing.
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
+HTTP_PORT = 8790
+
+HEADER = """\
+Limen's tools on the open data of Italy: radar rain (DPC), landslides (ISPRA),
+earthquakes (INGV), fire danger (EFFIS), fires seen from space (NASA FIRMS).
+
+Rules for whoever answers with these tools:
+
+- Every number you give must come from a tool result. Do not estimate, add up
+  or extrapolate numbers yourself. check_numbers says which numbers of a text
+  are not in the results.
+- null means not measured, never zero.
+- Nothing here is an alert. The official alert is the criticality bulletin of
+  the Civil Protection and of the Region; for danger to people, point to 112.
+
+The rules of each source follow.
+"""
+
+
+def instructions() -> str:
+    """The header and the ``ANSWER_RULES`` of every library the tools read."""
+    from dpc_radar.facts import ANSWER_RULES as RADAR
+    from effis_client import ANSWER_RULES as EFFIS
+    from firms_client import ANSWER_RULES as FIRMS
+    from ingv_shakemap import ANSWER_RULES as INGV
+    from ispra_idrogeo import ANSWER_RULES as ISPRA
+
+    return "\n\n".join([HEADER, RADAR, ISPRA, INGV, EFFIS, FIRMS])
+
+
+def _errors() -> tuple[type[BaseException], ...]:
+    """The exceptions that are a refusal or an outage, not a bug."""
+    import httpx
+    from dpc_radar import DpcRadarError
+    from effis_client import EffisError
+    from firms_client import FirmsError
+    from ingv_shakemap import IngvError
+    from ispra_idrogeo import IdrogeoError
+
+    return (
+        ValueError,
+        TimeoutError,
+        httpx.HTTPError,
+        DpcRadarError,
+        EffisError,
+        FirmsError,
+        IngvError,
+        IdrogeoError,
+    )
+
+
+def _point(lon: float, lat: float) -> Cell:
+    return Cell("point", lon, lat)
+
+
+def _day(text: str | None) -> datetime:
+    if text is None:
+        return datetime.now(UTC)
+    try:
+        return datetime.combine(date.fromisoformat(text), time(12), tzinfo=UTC)
+    except ValueError as exc:
+        raise ValueError(f"a day is YYYY-MM-DD, not {text!r}") from exc
+
+
+def create_server(
+    *,
+    clients: Callable[[], Clients] = Clients,
+    extra_tools: Sequence[Callable[..., Any]] = (),
+    name: str = "limen",
+) -> MCPServer[Any]:
+    """The server, with the library tools and ``extra_tools`` (read-only)."""
+    from limen_ai import __version__
+
+    state: dict[str, Clients] = {}
+    refusals = _errors()
+
+    @asynccontextmanager
+    async def lifespan(_: MCPServer[Any]) -> AsyncIterator[None]:
+        async with clients() as opened:
+            state["clients"] = opened
+            try:
+                yield
+            finally:
+                state.pop("clients", None)
+
+    async def own() -> Clients:
+        found = state.get("clients")
+        if found is None:  # called outside the lifespan, as in tests
+            found = clients()
+            state["clients"] = found
+        return found
+
+    async def read(reading: str, ask: Ask) -> Any:
+        try:
+            _, answer = await READINGS[reading].run(await own(), ask)
+        except refusals as exc:
+            raise ToolError(f"{READINGS[reading].source}: {exc}") from exc
+        return answer
+
+    server: MCPServer[Any] = MCPServer(
+        name=name,
+        title="Limen: open data on hazards in Italy",
+        instructions=instructions(),
+        website_url="https://agentengineering.it/limen-ai/",
+        version=__version__,
+        lifespan=lifespan,
+    )
+
+    async def rain_at(lon: float, lat: float, hours: int = 24) -> dict[str, Any]:
+        """The radar rain of the last 1, 3, 6, 12 or 24 hours at a point, in mm (DPC).
+
+        With the frame it was read from and how far the radar is trusted there.
+        """
+        result: dict[str, Any] = await read(
+            "radar_rain",
+            Ask("radar_rain", datetime.now(UTC), {"hours": hours}, cell=_point(lon, lat)),
+        )
+        return result
+
+    async def storms_now(west: float, south: float, east: float, north: float) -> dict[str, Any]:
+        """The storms raining now in a box (10 mm/h or more), heaviest first (DPC radar)."""
+        result: dict[str, Any] = await read(
+            "radar_storms",
+            Ask("radar_storms", datetime.now(UTC), bbox=(west, south, east, north)),
+        )
+        return result
+
+    async def landslides_near(
+        lat: float, lon: float, radius_m: float = 1000, limit: int = 5
+    ) -> dict[str, Any]:
+        """The landslides of the ISPRA IFFI inventory within ``radius_m`` of a point.
+
+        ``radius_m`` is at most 5,000.
+        """
+        result: dict[str, Any] = await read(
+            "landslides_near",
+            Ask(
+                "landslides_near",
+                datetime.now(UTC),
+                {"radius_m": radius_m, "limit": limit},
+                cell=_point(lon, lat),
+            ),
+        )
+        return result
+
+    async def earthquakes_near(
+        longitude: float,
+        latitude: float,
+        days: int = 30,
+        min_magnitude: float = 4.0,
+        within_km: float = 50,
+        limit: int = 2,
+    ) -> dict[str, Any]:
+        """The strongest earthquakes of the last ``days`` around a point and what it felt (INGV).
+
+        Each ShakeMap read weighs 5-18 MB: keep ``limit`` small.
+        """
+        params = {
+            "days": days,
+            "min_magnitude": min_magnitude,
+            "within_km": within_km,
+            "limit": limit,
+        }
+        result: dict[str, Any] = await read(
+            "earthquakes",
+            Ask("earthquakes", datetime.now(UTC), params, cell=_point(longitude, latitude)),
+        )
+        return result
+
+    async def fire_danger(lon: float, lat: float, day: str | None = None) -> dict[str, Any]:
+        """The official EFFIS fire danger at a point, on ``day`` (YYYY-MM-DD) and the two after."""
+        try:
+            at = _day(day)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        result: dict[str, Any] = await read(
+            "fire_danger", Ask("fire_danger", at, cell=_point(lon, lat))
+        )
+        return result
+
+    async def fires_in_area(
+        west: float,
+        south: float,
+        east: float,
+        north: float,
+        year: int | None = None,
+        country: str = "Italy",
+    ) -> dict[str, Any]:
+        """The fires NASA FIRMS saw in a box over a year of its archive (no key needed)."""
+        at = datetime(year, 7, 1, tzinfo=UTC) if year else datetime.now(UTC)
+        result: dict[str, Any] = await read(
+            "fires_in_area",
+            Ask("fires_in_area", at, {"country": country}, bbox=(west, south, east, north)),
+        )
+        return result
+
+    async def evidence(
+        hazard: str,
+        cells: list[dict[str, Any]],
+        bbox: list[float] | None = None,
+    ) -> dict[str, Any]:
+        """What the sources say about some places, for ``hazard`` (landslide, flood, wildfire).
+
+        ``cells`` are ``{"id", "lon", "lat"}``, the most important first. The
+        readings are those a Limen analyst gets; failed ones are left out.
+        """
+        try:
+            places = [Cell(str(c["id"]), float(c["lon"]), float(c["lat"])) for c in cells]
+            box = (bbox[0], bbox[1], bbox[2], bbox[3]) if bbox else None
+        except (KeyError, TypeError, ValueError, IndexError) as exc:
+            raise ToolError(f"cells are {{id, lon, lat}}, bbox is [W, S, E, N]: {exc}") from exc
+        found = await gather(
+            plan(hazard, places, at=datetime.now(UTC), bbox=box), clients=await own()
+        )
+        return {
+            "hazard": hazard,
+            "evidence": [
+                {
+                    "source": e.source,
+                    "reading": e.reading,
+                    "arguments": dict(e.arguments),
+                    "answer": e.answer,
+                    "attribution": e.attribution,
+                }
+                for e in found
+            ],
+            "text": render(found),
+        }
+
+    def check_numbers(text: str, source: str) -> dict[str, Any]:
+        """The numbers of ``text`` that are not in ``source``, the results it was written from."""
+        missing = unknown_numbers(text, source)
+        return {"not_in_the_source": missing, "faithful": not missing}
+
+    tools: list[Callable[..., Any]] = [
+        rain_at,
+        storms_now,
+        landslides_near,
+        earthquakes_near,
+        fire_danger,
+        fires_in_area,
+        evidence,
+        check_numbers,
+        *extra_tools,
+    ]
+    for tool in tools:
+        server.add_tool(tool, annotations=READ_ONLY)
+    return server
+
+
+ExtraTool = Callable[..., Awaitable[Any]]
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """``limen-ai-mcp``: standard input and output, or ``--http`` on 127.0.0.1."""
+    parser = argparse.ArgumentParser(prog="limen-ai-mcp", description=__doc__)
+    parser.add_argument("--http", action="store_true", help="serve Streamable HTTP")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=HTTP_PORT)
+    args = parser.parse_args(argv)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    server = create_server()
+    if args.http:  # pragma: no cover - a running server
+        server.run("streamable-http", host=args.host, port=args.port)
+    else:  # pragma: no cover - a running server
+        server.run("stdio")
+
+
+__all__ = ["HEADER", "HTTP_PORT", "READ_ONLY", "ExtraTool", "create_server", "instructions", "main"]
