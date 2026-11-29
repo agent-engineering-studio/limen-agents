@@ -6,6 +6,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
+### Added
+
+- Three MCP tools over the readings of limen-core 0.10.0, read-only:
+  - `ground_motion_before(lon, lat, day, window_days=180, component="U")`:
+    the EGMS series of the 1 km cell around a point before a day
+    (`velocity_before`, `velocity_long`, `change`, `change_z`,
+    `share_changed`, the counts, `reasons` and limen-core's `note`), read
+    offline from the tile's table on disk. Without the table the error gives
+    the `egms init ... --keep csv` command. `window_days` is between 60 and
+    730 (`MOTION_WINDOW_RANGE`); the other minimums stay limen-core's.
+  - `flood_activation_summary(code, hazard="flood")`: one Copernicus EMS
+    activation, per product and per area of interest.
+  - `flood_water(code, lon, lat, radius_km=3)`: the water one activation
+    observed within `radius_km` (at most 50) of a point.
+- `READING_RULES`, appended to the default instructions: the motion before a
+  day is a description, never an alert or a prediction; `null` is not
+  measured; the EMS water share is of the observed part of the place, from
+  the first-issue products only; never invent an activation code; quote the
+  attribution.
+- An answer of the new tools carries its `attribution` (added from
+  limen-core's reading when the library's answer has none).
+
+### Changed
+
+- `limen-core~=0.10.0` (the dependency, and the `mcp` and `chat` extras).
+- The `flood_activations` description says its codes feed the two new EMS
+  tools.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added

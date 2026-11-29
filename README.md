@@ -88,12 +88,15 @@ Each tool reads a library through `limen_core.evidence`:
 - `fire_danger`: fire danger (EFFIS);
 - `fires_in_area`: fires seen from space (NASA FIRMS);
 - `river_discharge`: the GloFAS river discharge and forecast peak of the place stored nearest a point (glofas-ewds; reads the store filled beforehand with `glofas-ewds`, no key);
-- `flood_activations`: the Copernicus EMS Rapid Mapping activations of a country over the last days (copernicus-ems; public, no key);
+- `flood_activations`: the Copernicus EMS Rapid Mapping activations of a country over the last days, each with its code (copernicus-ems; public, no key);
+- `flood_activation_summary(code, hazard="flood")`: what one activation observed, per product and per area of interest (copernicus-ems; public, no key);
+- `flood_water(code, lon, lat, radius_km=3)`: the water one activation observed within `radius_km` (at most 50) of a point, with the share of the *observed* part of the circle, from the first-issue products only (copernicus-ems; public, no key);
 - `ground_motion`: the EGMS ground velocity at a point (egms-client; needs a CLMS service key in `EGMS_SERVICE_KEY` or `EGMS_SERVICE_KEY_FILE`, read from the environment only);
+- `ground_motion_before(lon, lat, day, window_days=180, component="U")`: how the ground of the 1 km cell around a point moved before a day, from the EGMS time series: the velocity of the window before the day against the longer one, their change and the share of points that changed. A description, not an alert; `null` is not measured. Offline, from the tile's table fetched once with `egms init --tile … --component U --keep tiff --keep csv` (about 250 MB, in `EGMS_DATA_DIR`, else `$DATA_ROOT/egms-client`, else `~/.cache/egms-client`); no key at read time;
 - `evidence`: every reading a Limen analyst gets for a hazard on some places;
 - `check_numbers`: the numbers of a text that are not in the results.
 
-The instructions the model receives are the `ANSWER_RULES` of each library, joined. Every number must come from a result; `null` means not measured, never zero; nothing here is an alert.
+The instructions the model receives are the `ANSWER_RULES` of each library, joined, and the rules of the tools that read one thing by name (`READING_RULES`). Every number must come from a result; `null` means not measured, never zero; nothing here is an alert: `ground_motion_before` is a description of the past, never a warning or a prediction; the water share of `flood_water` is of the observed part of the place, from the first-issue products; every answer is quoted with its attribution.
 
 An application adds its own tools. Limen adds its assessments and alerts this way:
 
@@ -185,8 +188,9 @@ The key is read only from `ANTHROPIC_API_KEY`. All 31 cases cost about $1.50 on 
 
 ## Limits
 
-- **Some sources need set-up.** Without a CLMS key `ground_motion` answers with an error that names the variables, and without a filled GloFAS store `river_discharge` does the same; in `evidence` those readings are left out. The first EGMS read of a point downloads its tile, about 60 MB.
-- **Flood activations are by country.** The Rapid Mapping list has no geometry; the observed water of one activation is in copernicus-ems (`water_over_a_place`, `activation_summary`), not a tool here yet.
+- **Some sources need set-up.** Without a CLMS key `ground_motion` answers with an error that names the variables, without a filled GloFAS store `river_discharge` does the same, and without the tile's table on disk `ground_motion_before` answers with the `egms init` command that fetches it; in `evidence` those readings are left out. The first EGMS read of a point downloads its tile, about 60 MB.
+- **The motion before a day is not calibrated.** The minimums of `ground_motion_before` (points, acquisitions, a year of history, two standard errors) are limen-core's conservative choices; nobody has yet measured that a change tells the cells with a landslide from the others. InSAR misses fast motion.
+- **Flood activations are by country.** The Rapid Mapping list has no geometry: find the code with `flood_activations`, then read one activation with `flood_activation_summary` and `flood_water`. `flood_water` takes a circle around a point; a place with its own boundary (a municipality) is read in Python with `limen_core.evidence.flood_water_over_place`, or added by an application as its own tool.
 - **No model is called by this package unless you configure one.** The default A2A answer is deterministic.
 - **The faithfulness check finds invented numbers, not misplaced ones.** A true number said of the wrong thing passes it.
 - **The servers have no authentication.** They listen on 127.0.0.1; see [SECURITY.md](SECURITY.md).

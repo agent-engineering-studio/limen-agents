@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+import math
+from contextlib import nullcontext
+from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -13,7 +17,7 @@ from mcp.client import Client
 from limen_agents import __version__
 from limen_agents.a2a import USAGE, agent_card, create_app, evidence_answer
 from limen_agents.checks import evaluate_briefing, unknown_numbers
-from limen_agents.mcp_server import create_server, instructions
+from limen_agents.mcp_server import READING_RULES, create_server, instructions
 
 
 class _Fake:
@@ -122,6 +126,9 @@ def test_instructions_join_every_library_rule() -> None:
         assert source in text
     for source in ("GloFAS 4", "Rapid Mapping", "European Ground Motion Service"):
         assert source in text
+    assert text.endswith(READING_RULES)
+    for rule in ("never an alert", "not measured", "OBSERVED part", "first-issue", "attribution"):
+        assert rule in READING_RULES
 
 
 @pytest.mark.usefixtures("libraries")
@@ -142,7 +149,10 @@ async def test_the_mcp_tools_read_the_libraries() -> None:
             "fires_in_area",
             "river_discharge",
             "flood_activations",
+            "flood_activation_summary",
+            "flood_water",
             "ground_motion",
+            "ground_motion_before",
             "evidence",
             "check_numbers",
             "assessments",
@@ -267,6 +277,157 @@ async def test_an_empty_glofas_store_is_an_error(monkeypatch: pytest.MonkeyPatch
     async with Client(server) as client:
         result = await client.call_tool("river_discharge", {"lon": 15, "lat": 38})
     assert result.is_error and "no places" in result.content[0].text
+
+
+# ------------------------------------------------- ground motion before a day
+
+LON, LAT = 16.05, 38.91  # a point in Calabria
+
+
+def _egms_table(folder: Path, points: int = 6) -> str:
+    """A small L3 CSV with its series in the 1 km cell around (LON, LAT); its tile.
+
+    Each point sinks 5 mm/year, then 20 mm/year from 2024-12-01.
+    """
+    from egms_client.archive import tile_for_point, tile_id
+    from egms_client.mosaic import lonlat_to_xy
+
+    x, y = lonlat_to_xy(LON, LAT)
+    tile = str(tile_id(tile_for_point(x, y)))
+    cx, cy = math.floor(x / 1000) * 1000, math.floor(y / 1000) * 1000
+    days = [date(2020, 12, 9) + timedelta(days=6 * k) for k in range(302)]
+    turn = date(2024, 12, 1)
+    header = ["pid", "easting", "northing", *(d.strftime("%Y%m%d") for d in days)]
+    rows = [header]
+    for i in range(points):
+        values = []
+        for d in days:
+            v = -5.0 * (d - days[0]).days / 365.25
+            if d > turn:
+                v -= 15.0 * (d - turn).days / 365.25
+            values.append(f"{v + 0.1 * ((i * 7 + d.day) % 3):.3f}")
+        rows.append([f"P{i}", f"{cx + 50 + 100 * i:.1f}", f"{cy + 450:.1f}", *values])
+    path = folder / f"EGMS_L3_{tile}_100km_U_2020_2025_1.csv"
+    path.write_text("\n".join(",".join(r) for r in rows) + "\n")
+    return tile
+
+
+async def test_ground_motion_before_reads_the_table_on_disk(tmp_path: Path) -> None:
+    tile = _egms_table(tmp_path)
+    server = create_server(clients=lambda: Clients(egms_tables=lambda: nullcontext(tmp_path)))
+    async with Client(server) as client:
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+        annotations = tools["ground_motion_before"].annotations
+        assert annotations is not None and annotations.read_only_hint is True
+
+        a = _data(
+            await client.call_tool(
+                "ground_motion_before", {"lon": LON, "lat": LAT, "day": "2025-06-01"}
+            )
+        )
+        assert a["tile"] == tile and a["as_of"] == "2025-06-01"
+        assert a["points_used"] == 6 and a["reasons"] == []
+        assert a["velocity_before"] == pytest.approx(-20.0, abs=2.0)
+        assert a["velocity_long"] == pytest.approx(-5.0, abs=1.5)
+        assert a["window_last"] < "2025-06-01"
+        assert "not an alert" in a["note"] and a["attribution"].startswith("EGMS")
+
+        few = _data(
+            await client.call_tool(
+                "ground_motion_before", {"lon": LON, "lat": LAT, "day": "2021-06-01"}
+            )
+        )
+        assert few["velocity_before"] is None and few["reasons"]
+
+        for args, words in (
+            ({"day": "ieri"}, "YYYY-MM-DD"),
+            ({"day": "2025-06-01", "window_days": 10}, "between 60 and 730"),
+            ({"day": "2025-06-01", "component": "N"}, "component"),
+        ):
+            bad = await client.call_tool("ground_motion_before", {"lon": LON, "lat": LAT, **args})
+            assert bad.is_error and words in bad.content[0].text
+
+
+async def test_ground_motion_before_without_the_table_says_how_to_fetch_it(
+    tmp_path: Path,
+) -> None:
+    server = create_server(clients=lambda: Clients(egms_tables=lambda: nullcontext(tmp_path)))
+    async with Client(server) as client:
+        result = await client.call_tool(
+            "ground_motion_before", {"lon": LON, "lat": LAT, "day": "2025-06-01"}
+        )
+    text = result.content[0].text
+    assert result.is_error and "egms_client:" in text and "egms init --tile" in text
+    assert "--keep csv" in text
+
+
+# ------------------------------------------------- one Copernicus EMS activation
+
+
+@pytest.fixture
+def activation(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    """copernicus-ems faked: one activation, EMSR871; the places it was asked about."""
+    import copernicus_ems.facts as ems
+
+    asked: list[Any] = []
+
+    async def summary(client: Any, code: str, *, hazard: str = "flood") -> dict[str, Any]:
+        code = ems.activation_code(code)
+        return {"code": code, "hazard": hazard, "products": [], "attribution": ems.ATTRIBUTION}
+
+    async def water(client: Any, code: str, place: Any) -> dict[str, Any]:
+        asked.append(place)
+        return {
+            "activation_code": ems.activation_code(code),
+            "covered": True,
+            "place_km2": 28.2,
+            "observed_km2": 14.1,
+            "water_km2": 1.4,
+            "water_share_of_observed": 0.1,
+            "attribution": ems.ATTRIBUTION,
+        }
+
+    monkeypatch.setattr(ems, "activation_summary", summary)
+    monkeypatch.setattr(ems, "water_over_a_place", water)
+    return asked
+
+
+async def test_the_ems_activation_tools(activation: list[Any]) -> None:
+    server = create_server(clients=_clients)
+    async with Client(server) as client:
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+        for name in ("flood_activation_summary", "flood_water"):
+            annotations = tools[name].annotations
+            assert annotations is not None and annotations.read_only_hint is True
+
+        got = _data(await client.call_tool("flood_activation_summary", {"code": "emsr871"}))
+        assert got["code"] == "EMSR871" and got["hazard"] == "flood"
+        assert got["attribution"].startswith("Contains modified Copernicus")
+        every = _data(
+            await client.call_tool("flood_activation_summary", {"code": "EMSR871", "hazard": "all"})
+        )
+        assert every["hazard"] == "all"
+
+        water = _data(
+            await client.call_tool(
+                "flood_water", {"code": "EMSR871", "lon": 16.49, "lat": 40.47, "radius_km": 3}
+            )
+        )
+        assert water["water_share_of_observed"] == 0.1 and water["covered"] is True
+        assert water["attribution"].startswith("Contains modified Copernicus")
+        ring = activation[0]["coordinates"][0]
+        assert activation[0]["type"] == "Polygon" and ring[0] == ring[-1]
+        assert min(p[0] for p in ring) < 16.49 < max(p[0] for p in ring)
+
+        for name, args, words in (
+            ("flood_activation_summary", {"code": "EMSR871", "hazard": "fire"}, "hazard"),
+            ("flood_activation_summary", {"code": "EMSRX"}, "copernicus_ems: not an activation"),
+            ("flood_water", {"code": "EMSR871", "lon": 16, "lat": 40, "radius_km": 80}, "50"),
+            ("flood_water", {"code": "EMSR871", "lon": 16, "lat": 40, "radius_km": 0}, "above 0"),
+            ("flood_water", {"code": "nope", "lon": 16, "lat": 40}, "not an activation code"),
+        ):
+            bad = await client.call_tool(name, args)
+            assert bad.is_error and words in bad.content[0].text, (name, args)
 
 
 def test_the_agent_card() -> None:
