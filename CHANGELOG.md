@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- Three MCP tools, read-only, on the readings of limen-core 0.8:
+  - `river_discharge(lon, lat, within_km=10)`: GloFAS discharge of the
+    place stored nearest a point (glofas-ewds);
+  - `flood_activations(country="Italy", days=30, until=None, limit=5,
+    categories=None)`: Copernicus EMS Rapid Mapping activations
+    (copernicus-ems; Flood and Storm by default);
+  - `ground_motion(lon, lat, component="U", release=None)`: EGMS velocity
+    of the 100 m cell at a point (egms-client).
+- `default_instructions()` adds the `ANSWER_RULES` of glofas-ewds,
+  copernicus-ems and egms-client; `HEADER` names the three sources.
+- The errors of the three libraries, and limen-core's
+  `SourceNotConfiguredError` (no EGMS key, an empty GloFAS store), are a
+  `ToolError` with the source's message, not a crash.
+
+### Changed
+
+- Requires `limen-core~=0.8.0` (the `mcp` extra: `limen-core[evidence]~=0.8.0`).
+  The `evidence` tool now also reads `river_discharge` and
+  `flood_activations` for a flood, and `ground_motion` for a landslide.
+
+### Compatibility
+
+- limen-agents 0.2 needs limen-core 0.8; limen-agents 0.1 stays on
+  limen-core 0.7. The existing tools and `create_server` are unchanged.
+- `ground_motion` needs a CLMS service key on the server, in
+  `EGMS_SERVICE_KEY` (its JSON) or `EGMS_SERVICE_KEY_FILE` (its path).
+
 ## [0.1.1] - 2026-11-29
 
 ### Added

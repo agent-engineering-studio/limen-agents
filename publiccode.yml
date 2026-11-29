@@ -5,7 +5,7 @@ name: limen-agents
 url: "https://github.com/agent-engineering-studio/limen-agents.git"
 landingURL: "https://agentengineering.it/limen-agents/"
 releaseDate: "2026-11-29"
-softwareVersion: "0.1.1"
+softwareVersion: "0.2.0"
 platforms: [linux, mac, windows]
 categories: [data-analytics, knowledge-management]
 usedBy: []

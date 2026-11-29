@@ -25,17 +25,44 @@ class _Fake:
 
 
 def _clients() -> Clients:
-    return Clients(radar=_Fake, idrogeo=_Fake, ingv=_Fake, http=_Fake)
+    return Clients(
+        radar=_Fake, idrogeo=_Fake, ingv=_Fake, http=_Fake, ems=_Fake, egms=_Fake, glofas=_Glofas
+    )
+
+
+class _Store:
+    folder = "store"
+
+    def __init__(self, places: int = 1) -> None:
+        self.count = places
+
+    def nearest(self, lon: float, lat: float) -> Any:
+        return None if self.count == 0 else (type("P", (), {"id": "faenza"})(), 2.0)
+
+
+class _Glofas:
+    """A GloFAS store with one place, Faenza, 2 km from every point."""
+
+    async def __aenter__(self) -> _Store:
+        return _Store()
+
+    async def __aexit__(self, *_: object) -> None:
+        return None
 
 
 @pytest.fixture
 def libraries(monkeypatch: pytest.MonkeyPatch) -> None:
+    import copernicus_ems.facts as ems
     import dpc_radar.facts as dpc
     import effis_client.facts as effis
+    import egms_client.answers as egms
     import firms_client.answers as firms
+    import glofas_ewds.facts as glofas
     import ingv_shakemap.facts as shake
     import ispra_idrogeo.facts as ispra
+    from copernicus_ems import EmsError
     from dpc_radar import DpcRadarError
+    from egms_client import EgmsError
 
     async def rain_at(self: Any, lon: float, lat: float, hours: int = 1) -> dict[str, Any]:
         if hours == 2:
@@ -64,6 +91,23 @@ def libraries(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(effis.Facts, "danger", danger)
     monkeypatch.setattr(firms, "fires_in_area", fires)
 
+    def summary(self: Any, place_id: str) -> dict[str, Any]:
+        return {"river": {"place": place_id}, "discharge": {"m3s": 58.0}, "forecast": {"days": []}}
+
+    async def activations(client: Any, **kw: Any) -> Any:
+        if kw["since"] == "bad":
+            raise EmsError("not reachable")
+        return {"total": 1, "returned": 1, "activations": [{"code": "EMSR800"}], "asked": kw}
+
+    async def velocity_at(archive: Any, lon: float, lat: float, **kw: Any) -> Any:
+        if kw["release"] == "2015_2019":
+            raise EgmsError("no such release")
+        return {"velocity_mm_per_year": -3.2, "component": kw["component"]}
+
+    monkeypatch.setattr(glofas.Facts, "summary", summary)
+    monkeypatch.setattr(ems, "list_activations", activations)
+    monkeypatch.setattr(egms, "velocity_at", velocity_at)
+
 
 def _data(result: Any) -> Any:
     assert not result.is_error, result.content
@@ -75,6 +119,8 @@ def _data(result: Any) -> Any:
 def test_instructions_join_every_library_rule() -> None:
     text = instructions()
     for source in ("Protezione Civile", "ISPRA", "INGV", "EFFIS", "FIRMS"):
+        assert source in text
+    for source in ("GloFAS 4", "Rapid Mapping", "European Ground Motion Service"):
         assert source in text
 
 
@@ -94,6 +140,9 @@ async def test_the_mcp_tools_read_the_libraries() -> None:
             "earthquakes_near",
             "fire_danger",
             "fires_in_area",
+            "river_discharge",
+            "flood_activations",
+            "ground_motion",
             "evidence",
             "check_numbers",
             "assessments",
@@ -136,7 +185,12 @@ async def test_the_mcp_tools_read_the_libraries() -> None:
                 },
             )
         )
-        assert [e["reading"] for e in got["evidence"]] == ["radar_rain", "radar_storms"]
+        assert [e["reading"] for e in got["evidence"]] == [
+            "radar_rain",
+            "radar_storms",
+            "river_discharge",
+            "flood_activations",
+        ]
         assert "<evidence>" in got["text"]
         checked = _data(
             await client.call_tool(
@@ -151,6 +205,68 @@ async def test_the_mcp_tools_read_the_libraries() -> None:
         assert bad_day.is_error and "YYYY-MM-DD" in bad_day.content[0].text
         bad_cells = await client.call_tool("evidence", {"hazard": "flood", "cells": [{"id": "a"}]})
         assert bad_cells.is_error
+
+
+@pytest.mark.usefixtures("libraries")
+async def test_the_copernicus_tools() -> None:
+    server = create_server(clients=_clients)
+    async with Client(server) as client:
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+        for name in ("river_discharge", "flood_activations", "ground_motion"):
+            annotations = tools[name].annotations
+            assert annotations is not None and annotations.read_only_hint is True
+
+        river = _data(await client.call_tool("river_discharge", {"lon": 11.9, "lat": 44.3}))
+        assert river["place_id"] == "faenza" and river["distance_km"] == 2.0
+        assert river["discharge"]["m3s"] == 58.0 and "days" not in river["forecast"]
+        far = await client.call_tool("river_discharge", {"lon": 11.9, "lat": 44.3, "within_km": 1})
+        assert far.is_error and "within 1 km" in far.content[0].text
+
+        got = _data(
+            await client.call_tool(
+                "flood_activations", {"until": "2026-11-20", "days": 10, "categories": ["Flood"]}
+            )
+        )
+        assert got["asked"] == {
+            "country": "Italy",
+            "categories": ["Flood"],
+            "since": "2026-11-10",
+            "until": "2026-11-20",
+            "limit": 5,
+        }
+        bad_day = await client.call_tool("flood_activations", {"until": "ieri"})
+        assert bad_day.is_error and "YYYY-MM-DD" in bad_day.content[0].text
+
+        motion = _data(await client.call_tool("ground_motion", {"lon": 15, "lat": 38}))
+        assert motion == {"velocity_mm_per_year": -3.2, "component": "U"}
+        refused = await client.call_tool(
+            "ground_motion", {"lon": 15, "lat": 38, "release": "2015_2019"}
+        )
+        assert refused.is_error and "egms_client: no such release" in refused.content[0].text
+        bad = await client.call_tool("ground_motion", {"lon": 15, "lat": 38, "component": "N"})
+        assert bad.is_error and "component" in bad.content[0].text
+
+
+async def test_ground_motion_without_a_key_is_an_error_not_a_crash(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("EGMS_SERVICE_KEY", raising=False)
+    monkeypatch.delenv("EGMS_SERVICE_KEY_FILE", raising=False)
+    server = create_server(clients=Clients)
+    async with Client(server) as client:
+        result = await client.call_tool("ground_motion", {"lon": 15, "lat": 38})
+    assert result.is_error and "EGMS_SERVICE_KEY" in result.content[0].text
+
+
+async def test_an_empty_glofas_store_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Empty(_Glofas):
+        async def __aenter__(self) -> _Store:
+            return _Store(places=0)
+
+    server = create_server(clients=lambda: Clients(glofas=Empty))
+    async with Client(server) as client:
+        result = await client.call_tool("river_discharge", {"lon": 15, "lat": 38})
+    assert result.is_error and "no places" in result.content[0].text
 
 
 def test_the_agent_card() -> None:
