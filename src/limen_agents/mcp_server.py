@@ -21,9 +21,20 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
-from typing import Any
+from typing import Any, Literal
 
-from limen_core.evidence import READINGS, Ask, Cell, Clients, gather, plan, render
+import limen_core.evidence as core
+from limen_core.evidence import (
+    MAX_RADIUS_KM,
+    READINGS,
+    Ask,
+    Cell,
+    Clients,
+    Evidence,
+    gather,
+    plan,
+    render,
+)
 from mcp.server.extension import Extension
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -74,9 +85,38 @@ Rules for whoever answers with these tools:
 The rules of each source follow.
 """
 
+READING_RULES = """\
+Rules for the tools that read one thing by name:
+
+- ground_motion_before describes the EGMS series of the 1 km cell around a
+  point before a day: velocity_before (the window_days before it),
+  velocity_long (from the first acquisition to the start of the window),
+  change, change_z, share_changed and the counts, in mm/year. It is a
+  description of the past, never an alert, a warning sign, a forecast or a
+  verdict on a landslide: nobody has measured that such a change tells the
+  cells with a landslide from the others. Say so with its note. Its minimums
+  are conservative, not calibrated. A null is "not measured" (say the
+  reasons), never zero and never "no motion". reasons no_tile: EGMS does not
+  cover the place. An error naming `egms init`: the table is not on this
+  machine; say that, do not guess a value.
+- flood_activations gives the code (EMSR and digits) of each activation;
+  flood_activation_summary and flood_water take that code. Never make one up:
+  take it from flood_activations or from the asker.
+- flood_activation_summary: products of one AOI are successive views of one
+  place, never add them up.
+- flood_water: the water one activation observed in a circle around a
+  point. water_share_of_observed is a share of the OBSERVED part of the circle
+  (observed_km2), not of the whole circle (place_km2): give both areas. It
+  counts the first-issue products only (DEL_PRODUCT, GRA_PRODUCT,
+  FEP_PRODUCT); the monitoring updates in later_products are later views, not
+  added. covered false: no product looked at the place, nothing is known of
+  it, never "no water". The part not observed is unknown, not dry.
+- Quote the attribution of every result you use.
+"""
+
 
 def default_instructions() -> str:
-    """The header and the ``ANSWER_RULES`` of every library the tools read."""
+    """The header, the ``ANSWER_RULES`` of every library the tools read, the reading rules."""
     from copernicus_ems.facts import ANSWER_RULES as EMS
     from dpc_radar.facts import ANSWER_RULES as RADAR
     from effis_client import ANSWER_RULES as EFFIS
@@ -86,7 +126,7 @@ def default_instructions() -> str:
     from ingv_shakemap import ANSWER_RULES as INGV
     from ispra_idrogeo import ANSWER_RULES as ISPRA
 
-    return "\n\n".join([HEADER, RADAR, ISPRA, INGV, EFFIS, FIRMS, GLOFAS, EMS, EGMS])
+    return "\n\n".join([HEADER, RADAR, ISPRA, INGV, EFFIS, FIRMS, GLOFAS, EMS, EGMS, READING_RULES])
 
 
 def _errors() -> tuple[type[BaseException], ...]:
@@ -131,6 +171,18 @@ def _day(text: str | None) -> datetime:
         raise ValueError(f"a day is YYYY-MM-DD, not {text!r}") from exc
 
 
+#: The window of ground_motion_before a model may ask, in days: under 60 days a
+#: 12-day revisit gives too few acquisitions, over two years it is no longer "before".
+MOTION_WINDOW_RANGE = (60, 730)
+
+
+def _answer(found: Evidence) -> dict[str, Any]:
+    """A reading's answer for a client: the library's dict, with its attribution."""
+    answer: dict[str, Any] = dict(found.answer)
+    answer.setdefault("attribution", found.attribution)
+    return answer
+
+
 def create_server(
     *,
     clients: Callable[[], Clients] = Clients,
@@ -144,7 +196,7 @@ def create_server(
     """The server, with the library tools and ``extra_tools``.
 
     ``instructions`` replaces the default ones (:func:`default_instructions`).
-    ``evidence_tools=False`` leaves out the eleven tools on the open data, and
+    ``evidence_tools=False`` leaves out the fourteen tools on the open data, and
     opens no client: the server is then only the application's tools.
     ``extensions`` are MCP extensions (SEP-2133), such as new request methods.
     """
@@ -178,6 +230,14 @@ def create_server(
         except refusals as exc:
             raise ToolError(f"{READINGS[reading].source}: {exc}") from exc
         return answer
+
+    async def read_named(reading: str, call: Awaitable[Evidence]) -> dict[str, Any]:
+        """One reading of limen-core's by name: its answer, or its refusal as a tool error."""
+        try:
+            found = await call
+        except refusals as exc:
+            raise ToolError(f"{READINGS[reading].source}: {exc}") from exc
+        return _answer(found)
 
     server: MCPServer[Any] = MCPServer(
         name=name,
@@ -308,6 +368,8 @@ def create_server(
         Those whose event falls in the ``days`` before ``until`` (YYYY-MM-DD,
         default today), in ``categories`` (default Flood and Storm: floods are
         often filed as Storm). An activation maps observed water, not a forecast.
+        Each activation's ``code`` is what ``flood_activation_summary`` and
+        ``flood_water`` take.
         """
         try:
             at = _day(until)
@@ -339,6 +401,82 @@ def create_server(
             Ask("ground_motion", datetime.now(UTC), params, cell=_point(lon, lat)),
         )
         return result
+
+    async def ground_motion_before(
+        lon: float, lat: float, day: str, window_days: int = 180, component: str = "U"
+    ) -> dict[str, Any]:
+        """How the ground of the 1 km cell around a point moved before ``day`` (EGMS series).
+
+        ``day`` is YYYY-MM-DD; nothing on or after it is read. ``velocity_before``
+        is the velocity of the last ``window_days`` before the day (60 to 730),
+        ``velocity_long`` the one from the first acquisition to the start of that
+        window, ``change`` their difference, ``change_z`` it in standard errors,
+        ``share_changed`` the share of 100 m points that changed: mm/year, U
+        vertical (negative: down) or E east-west. A description of the past,
+        not an alert nor a forecast: quote its ``note``. Null is not measured,
+        ``reasons`` says why. Read offline from the tile's table, fetched once
+        on the server with ``egms init ... --keep csv``; without it an error
+        gives that command. Works for a day inside the EGMS release
+        (``series_first`` to ``series_last``).
+        """
+        try:
+            on = date.fromisoformat(day)
+        except ValueError as exc:
+            raise ToolError(f"a day is YYYY-MM-DD, not {day!r}") from exc
+        low, high = MOTION_WINDOW_RANGE
+        if not low <= window_days <= high:
+            raise ToolError(f"window_days is between {low} and {high}, not {window_days}")
+        if component not in ("U", "E"):
+            raise ToolError(f"component is U (vertical) or E (east-west), not {component!r}")
+        return await read_named(
+            "ground_motion_before",
+            core.ground_motion_before(
+                lon,
+                lat,
+                on,
+                window_days=window_days,
+                component="U" if component == "U" else "E",
+                clients=await own(),
+            ),
+        )
+
+    async def flood_activation_summary(code: str, hazard: str = "flood") -> dict[str, Any]:
+        """What one Copernicus EMS activation observed, per product and per area of interest.
+
+        ``code`` is the activation's (EMSR and digits), as ``flood_activations``
+        gives it. ``hazard`` is flood, landslide or all. Each product row has
+        its AOI, type, ``observed_time`` and areas in km²; products of one AOI
+        are successive views of one place: never add them up. Public data, no key.
+        """
+        if hazard not in ("flood", "landslide", "all"):
+            raise ToolError(f"hazard is flood, landslide or all, not {hazard!r}")
+        chosen: Literal["flood", "landslide", "all"] = (
+            "flood" if hazard == "flood" else "landslide" if hazard == "landslide" else "all"
+        )
+        return await read_named(
+            "flood_activation_summary",
+            core.flood_activation_summary(code, hazard=chosen, clients=await own()),
+        )
+
+    async def flood_water(
+        code: str, lon: float, lat: float, radius_km: float = 3
+    ) -> dict[str, Any]:
+        """The water one Copernicus EMS activation observed within ``radius_km`` of a point.
+
+        ``code`` as ``flood_activations`` gives it; ``radius_km`` above 0 and at
+        most 50. ``place_km2`` is the circle, ``observed_km2`` the part of it a
+        first-issue product looked at, ``water_km2`` the water seen there and
+        ``water_share_of_observed`` its share of the OBSERVED part, not of the
+        circle. Monitoring updates (``later_products``) are not added.
+        ``covered`` false: nothing is known of the place, not "no water".
+        Water seen after the event, a lower bound: not an alert nor a forecast.
+        """
+        if not 0 < radius_km <= MAX_RADIUS_KM:
+            raise ToolError(f"radius_km is above 0 and at most {MAX_RADIUS_KM:g}, not {radius_km}")
+        return await read_named(
+            "flood_water_over_place",
+            core.flood_water_around(code, lon, lat, radius_km, clients=await own()),
+        )
 
     async def evidence(
         hazard: str,
@@ -387,7 +525,10 @@ def create_server(
         fires_in_area,
         river_discharge,
         flood_activations,
+        flood_activation_summary,
+        flood_water,
         ground_motion,
+        ground_motion_before,
         evidence,
         check_numbers,
     ]
@@ -422,6 +563,8 @@ instructions = default_instructions
 __all__ = [
     "HEADER",
     "HTTP_PORT",
+    "MOTION_WINDOW_RANGE",
+    "READING_RULES",
     "READ_ONLY",
     "WRITES",
     "ExtraTool",
