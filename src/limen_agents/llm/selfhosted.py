@@ -53,7 +53,7 @@ class LlamaCppChatClient:
 
     base_url: str
     model: str
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
     timeout_s: float = LLAMACPP_TIMEOUT_S
     role: str = "?"
     budget: Budget = field(default=NO_BUDGET)
@@ -126,7 +126,7 @@ class LlamaCppFactory:
     role_models: dict[str, str]
     provider: str = "llamacpp"
     default_model: str = "qwen3.5-9b"
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
     timeout_s: float = LLAMACPP_TIMEOUT_S
     role_timeouts: dict[str, float] = field(default_factory=dict)
     budget: Budget = field(default=NO_BUDGET)
@@ -152,7 +152,7 @@ class OllamaChatClient:
 
     base_url: str
     model: str
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
     timeout_s: float = OLLAMA_TIMEOUT_S
     post: Post = post_with_retry
 
@@ -191,7 +191,7 @@ class OllamaFactory:
     role_models: dict[str, str]
     provider: str = "ollama"
     default_model: str = "qwen2.5:32b"
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
     timeout_s: float = OLLAMA_TIMEOUT_S
     post: Post = post_with_retry
 

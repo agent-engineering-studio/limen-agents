@@ -57,6 +57,25 @@ async def assessment(aoi: str) -> dict:
 server = create_server(extra_tools=[assessment])
 ```
 
+A tool that writes says so, and can keep the name its clients know:
+
+```python
+from limen_agents.mcp_server import WRITES, Tool
+
+
+async def run_monitor(aoi: str) -> dict:
+    """Run the monitoring once (it writes)."""
+    ...
+
+
+server = create_server(
+    extra_tools=[assessment, Tool(run_monitor, name="tool_run_monitor", annotations=WRITES)],
+    instructions="The application's own rules.",
+    evidence_tools=False,  # only the application's tools, no library client opened
+    extensions=[],  # MCP extensions (SEP-2133), for new request methods
+)
+```
+
 ## The A2A agent
 
 ```bash

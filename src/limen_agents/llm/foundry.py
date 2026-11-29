@@ -21,9 +21,9 @@ class FoundryFactory:
     role_models: dict[str, str]
     provider: str = "foundry"
     azure_endpoint: str | None = None
-    azure_api_key: str | None = None
+    azure_api_key: str | None = field(default=None, repr=False)
     anthropic_endpoint: str | None = None
-    anthropic_api_key: str | None = None
+    anthropic_api_key: str | None = field(default=None, repr=False)
     default_model: str = "gpt-4o-mini"
     budget: Budget = field(default=NO_BUDGET)
 

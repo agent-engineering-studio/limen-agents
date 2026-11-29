@@ -266,3 +266,43 @@ async def test_post_with_retry_retries_then_returns() -> None:
         await post_with_retry(
             "http://x", {}, None, 5, backoff_s=0, transport=httpx.MockTransport(down)
         )
+
+
+def test_no_repr_shows_an_api_key() -> None:
+    from limen_agents.llm.anthropic import AnthropicChatClient, AnthropicFactory
+    from limen_agents.llm.openai import OpenAIFactory
+    from limen_agents.llm.resolver import LlmConfig
+    from limen_agents.llm.selfhosted import LlamaCppFactory
+
+    key = "sk-secret-value"
+    shown = [
+        AnthropicFactory(api_key=key, role_models={}),
+        AnthropicChatClient(api_key=key, model="m", role="briefing"),
+        OpenAIFactory(api_key=key, role_models={}),
+        LlamaCppFactory(base_url="http://x", role_models={}, default_model="m", api_key=key),
+        LlmConfig(anthropic_api_key=key, openai_api_key=key, llamacpp_api_key=key),
+    ]
+    for thing in shown:
+        assert key not in repr(thing)
+
+
+def test_a_provider_can_have_its_own_budget() -> None:
+    from limen_agents.llm.anthropic import AnthropicFactory
+    from limen_agents.llm.budget import NO_BUDGET
+    from limen_agents.llm.openai import OpenAIFactory
+    from limen_agents.llm.resolver import LlmConfig, build
+
+    class Capped:
+        async def check(self, model: str) -> None:
+            return None
+
+        async def record(self, **_: Any) -> None:
+            return None
+
+    capped = Capped()
+    config = LlmConfig(anthropic_api_key="a", openai_api_key="o")
+    uncapped = {"openai": NO_BUDGET}
+    claude = build(config, "anthropic", budget=capped, budgets=uncapped)
+    gpt = build(config, "openai", budget=capped, budgets=uncapped)
+    assert isinstance(claude, AnthropicFactory) and claude.budget is capped
+    assert isinstance(gpt, OpenAIFactory) and gpt.budget is NO_BUDGET

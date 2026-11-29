@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
+### Added
+
+- `create_server` takes:
+  - `instructions`, to replace the default ones;
+  - `evidence_tools=False`, for a server with only the application's tools, which opens no library client;
+  - `extensions`, MCP extensions (SEP-2133) such as new request methods;
+  - `title`.
+- `Tool(fn, name=, annotations=)` and `WRITES`: an application tool can have its own name and say that it writes. A bare function stays read-only.
+- `build` and `resolve` take `budgets`, a budget per provider. A provider not named gets `budget`.
+
+### Changed
+
+- `instructions()` is now `default_instructions()`. The old name still works.
+
+### Fixed
+
+- No `repr` shows an API key: the key fields of the factories, the clients and `LlmConfig` are left out of it.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added
