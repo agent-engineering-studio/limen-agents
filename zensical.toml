@@ -1,9 +1,9 @@
 [project]
-site_name = "limen-ai"
+site_name = "limen-agents"
 site_description = "The AI module of Limen: LLM providers with a budget, faithfulness checks, one MCP server and an A2A agent"
-site_url = "https://agentengineering.it/limen-ai/"
-repo_url = "https://github.com/agent-engineering-studio/limen-ai"
-repo_name = "agent-engineering-studio/limen-ai"
+site_url = "https://agentengineering.it/limen-agents/"
+repo_url = "https://github.com/agent-engineering-studio/limen-agents"
+repo_name = "agent-engineering-studio/limen-agents"
 edit_uri = "edit/main/docs/"
 copyright = "Code Apache-2.0."
 

@@ -11,7 +11,7 @@ libraries say about them (:mod:`limen_core.evidence`), as data. An application
 plugs in its own answer, an agent with a model behind it, through the same
 function shape.
 
-Needs the ``a2a`` extra. ``limen-ai-a2a`` serves on ``127.0.0.1``.
+Needs the ``a2a`` extra. ``limen-agents-a2a`` serves on ``127.0.0.1``.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ def agent_card(
     skills: Sequence[AgentSkill] = (EVIDENCE_SKILL,),
 ) -> AgentCard:
     """The card other agents read to know what Limen does and where to write."""
-    from limen_ai import __version__
+    from limen_agents import __version__
 
     return AgentCard(
         name=name,
@@ -124,7 +124,7 @@ def agent_card(
         default_input_modes=["text/plain", "application/json"],
         default_output_modes=["text/plain"],
         skills=list(skills),
-        documentation_url="https://agentengineering.it/limen-ai/",
+        documentation_url="https://agentengineering.it/limen-agents/",
     )
 
 
@@ -149,10 +149,10 @@ def create_app(
 
 
 def main(argv: Sequence[str] | None = None) -> None:  # pragma: no cover - a running server
-    """``limen-ai-a2a``: the agent on 127.0.0.1."""
+    """``limen-agents-a2a``: the agent on 127.0.0.1."""
     import uvicorn
 
-    parser = argparse.ArgumentParser(prog="limen-ai-a2a", description=__doc__)
+    parser = argparse.ArgumentParser(prog="limen-agents-a2a", description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=HTTP_PORT)
     args = parser.parse_args(argv)

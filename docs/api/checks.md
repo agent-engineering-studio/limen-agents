@@ -1,3 +1,3 @@
 # Faithfulness checks
 
-::: limen_ai.checks
+::: limen_agents.checks

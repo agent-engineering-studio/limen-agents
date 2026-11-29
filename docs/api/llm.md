@@ -1,15 +1,15 @@
 # LLM providers
 
-::: limen_ai.llm.resolver
+::: limen_agents.llm.resolver
 
-::: limen_ai.llm.base
+::: limen_agents.llm.base
 
-::: limen_ai.llm.anthropic
+::: limen_agents.llm.anthropic
 
-::: limen_ai.llm.openai
+::: limen_agents.llm.openai
 
-::: limen_ai.llm.foundry
+::: limen_agents.llm.foundry
 
-::: limen_ai.llm.selfhosted
+::: limen_agents.llm.selfhosted
 
-::: limen_ai.llm.stub
+::: limen_agents.llm.stub

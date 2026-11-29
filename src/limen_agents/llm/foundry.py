@@ -1,16 +1,16 @@
 """Microsoft Foundry: Claude or Azure OpenAI, whichever has an endpoint and a key.
 
-With both, Claude wins, as in the global order of :mod:`limen_ai.llm.resolver`.
+With both, Claude wins, as in the global order of :mod:`limen_agents.llm.resolver`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from limen_ai.llm.anthropic import AnthropicChatClient
-from limen_ai.llm.base import ChatClient, LlmFactoryError
-from limen_ai.llm.budget import NO_BUDGET, Budget
-from limen_ai.llm.openai import OpenAIChatClient
+from limen_agents.llm.anthropic import AnthropicChatClient
+from limen_agents.llm.base import ChatClient, LlmFactoryError
+from limen_agents.llm.budget import NO_BUDGET, Budget
+from limen_agents.llm.openai import OpenAIChatClient
 
 #: Claude on Foundry keeps the cap Limen has always given it there.
 FOUNDRY_CLAUDE_MAX_TOKENS = 1024

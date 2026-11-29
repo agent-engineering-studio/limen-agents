@@ -1,5 +1,5 @@
 [project]
-name = "limen-ai"
+name = "limen-agents"
 version = "0.1.0"
 description = "The AI module of Limen: LLM providers with a budget, faithfulness checks, the one MCP server over the open-data libraries, and an A2A agent"
 readme = "README.md"
@@ -27,20 +27,20 @@ dependencies = [
 [project.optional-dependencies]
 # The cloud providers' SDKs: Anthropic (also on Foundry) and OpenAI (also Azure).
 providers = ["anthropic>=0.105", "openai>=1.55"]
-# The MCP server over the open-data libraries (limen-ai-mcp).
+# The MCP server over the open-data libraries (limen-agents-mcp).
 mcp = ["mcp>=2.3", "limen-core[evidence]~=0.7.0"]
-# The A2A agent (limen-ai-a2a).
+# The A2A agent (limen-agents-a2a).
 a2a = ["a2a-sdk[http-server]>=1.3", "uvicorn>=0.30"]
 
 [project.scripts]
-limen-ai-mcp = "limen_ai.mcp_server:main"
-limen-ai-a2a = "limen_ai.a2a:main"
+limen-agents-mcp = "limen_agents.mcp_server:main"
+limen-agents-a2a = "limen_agents.a2a:main"
 
 [project.urls]
-Homepage = "https://github.com/agent-engineering-studio/limen-ai"
-Issues = "https://github.com/agent-engineering-studio/limen-ai/issues"
-Documentation = "https://agentengineering.it/limen-ai/"
-Changelog = "https://github.com/agent-engineering-studio/limen-ai/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/agent-engineering-studio/limen-agents"
+Issues = "https://github.com/agent-engineering-studio/limen-agents/issues"
+Documentation = "https://agentengineering.it/limen-agents/"
+Changelog = "https://github.com/agent-engineering-studio/limen-agents/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14"]
@@ -48,7 +48,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "limen-ai[providers,mcp,a2a]",
+    "limen-agents[providers,mcp,a2a]",
     "mypy>=1.13",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
@@ -71,8 +71,8 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "ARG", "PTH", "RUF"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ARG", "B018", "E501"]
 # The chat clients and budgets take every argument of their Protocol.
-"src/limen_ai/llm/**" = ["ARG002"]
-"src/limen_ai/checks.py" = ["RUF001", "RUF002", "RUF003"]
+"src/limen_agents/llm/**" = ["ARG002"]
+"src/limen_agents/checks.py" = ["RUF001", "RUF002", "RUF003"]
 
 [tool.mypy]
 strict = true
@@ -89,7 +89,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.coverage.run]
-source = ["limen_ai"]
+source = ["limen_agents"]
 
 [tool.coverage.report]
 fail_under = 85

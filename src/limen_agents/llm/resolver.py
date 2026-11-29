@@ -20,13 +20,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
-from limen_ai.llm.anthropic import AnthropicFactory
-from limen_ai.llm.base import LlmClientFactory, LlmFactoryError
-from limen_ai.llm.budget import NO_BUDGET, Budget
-from limen_ai.llm.foundry import FoundryFactory
-from limen_ai.llm.http import Post, post_with_retry
-from limen_ai.llm.openai import OpenAIFactory
-from limen_ai.llm.selfhosted import (
+from limen_agents.llm.anthropic import AnthropicFactory
+from limen_agents.llm.base import LlmClientFactory, LlmFactoryError
+from limen_agents.llm.budget import NO_BUDGET, Budget
+from limen_agents.llm.foundry import FoundryFactory
+from limen_agents.llm.http import Post, post_with_retry
+from limen_agents.llm.openai import OpenAIFactory
+from limen_agents.llm.selfhosted import (
     LLAMACPP_TIMEOUT_S,
     OLLAMA_TIMEOUT_S,
     LlamaCppFactory,

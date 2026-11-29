@@ -1,4 +1,4 @@
-# limen-ai
+# limen-agents
 
 The AI module of [Limen](https://github.com/agent-engineering-studio/limen), an open early-warning system for landslides, floods and wildfires in Italy. It contains:
 - the language model providers behind one interface, with a spending cap;
@@ -7,9 +7,9 @@ The AI module of [Limen](https://github.com/agent-engineering-studio/limen), an 
 - Limen as an **A2A agent**.
 
 ```bash
-pip install "limen-ai[mcp]"        # the MCP server over the open-data libraries
-pip install "limen-ai[a2a]"        # the A2A agent
-pip install "limen-ai[providers]"  # the Anthropic and OpenAI SDKs
+pip install "limen-agents[mcp]"        # the MCP server over the open-data libraries
+pip install "limen-agents[a2a]"        # the A2A agent
+pip install "limen-agents[providers]"  # the Anthropic and OpenAI SDKs
 ```
 
 Python 3.12+. Apache-2.0.
@@ -21,15 +21,15 @@ The project is split by job:
 - **The open-data libraries** handle data and nothing else, and none of them has a server of its own. They are dpc-radar, rainfall-thresholds, ispra-idrogeo, ingv-shakemap, glofas-ewds, fwi-chain, effis-client, firms-client, copernicus-ems, egms-client and imageserver-export.
 - **[limen-core](https://github.com/agent-engineering-studio/limen-core)** joins the libraries: scoring, verification, the evidence of a cell. It is the only package that reaches them.
 - **[limen-ml](https://github.com/agent-engineering-studio/limen-ml)** trains and serves the models.
-- **limen-ai** (this package) is where a language model enters: providers, budget, checks, and the servers for assistants and agents.
-- **Limen** is the application: the database, the scheduler, the API, the alerts and the page. It uses limen-core and limen-ai.
+- **limen-agents** (this package) is where a language model enters: providers, budget, checks, and the servers for assistants and agents.
+- **Limen** is the application: the database, the scheduler, the API, the alerts and the page. It uses limen-core and limen-agents.
 
 ## The MCP server
 
 ```bash
-limen-ai-mcp                 # standard input and output
-limen-ai-mcp --http          # Streamable HTTP on 127.0.0.1:8790
-claude mcp add limen -- uvx --from "limen-ai[mcp]" limen-ai-mcp
+limen-agents-mcp                 # standard input and output
+limen-agents-mcp --http          # Streamable HTTP on 127.0.0.1:8790
+claude mcp add limen -- uvx --from "limen-agents[mcp]" limen-agents-mcp
 ```
 
 Each tool reads a library through `limen_core.evidence`:
@@ -46,7 +46,7 @@ The instructions the model receives are the `ANSWER_RULES` of each library, join
 An application adds its own tools. Limen adds its assessments and alerts this way:
 
 ```python
-from limen_ai.mcp_server import create_server
+from limen_agents.mcp_server import create_server
 
 
 async def assessment(aoi: str) -> dict:
@@ -60,7 +60,7 @@ server = create_server(extra_tools=[assessment])
 ## The A2A agent
 
 ```bash
-limen-ai-a2a                 # http://127.0.0.1:8791, card at /.well-known/agent-card.json
+limen-agents-a2a                 # http://127.0.0.1:8791, card at /.well-known/agent-card.json
 ```
 
 Other agents find Limen through its card and send it messages over JSON-RPC (`SendMessage`, A2A protocol 1.0).
@@ -76,7 +76,7 @@ An application plugs in its own answer, one with a model behind it, as a functio
 ## Language models
 
 ```python
-from limen_ai.llm import ChatMessage, LlmConfig, resolve
+from limen_agents.llm import ChatMessage, LlmConfig, resolve
 
 factory = resolve(LlmConfig(anthropic_api_key="..."))
 client = factory.create("Briefing")

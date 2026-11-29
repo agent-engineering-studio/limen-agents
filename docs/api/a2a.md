@@ -1,3 +1,3 @@
 # The A2A agent
 
-::: limen_ai.a2a
+::: limen_agents.a2a

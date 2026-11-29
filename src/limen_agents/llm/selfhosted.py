@@ -9,9 +9,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from limen_ai.llm.base import ChatClient, ChatMessage
-from limen_ai.llm.budget import NO_BUDGET, Budget
-from limen_ai.llm.http import Post, post_with_retry
+from limen_agents.llm.base import ChatClient, ChatMessage
+from limen_agents.llm.budget import NO_BUDGET, Budget
+from limen_agents.llm.http import Post, post_with_retry
 
 log = logging.getLogger(__name__)
 

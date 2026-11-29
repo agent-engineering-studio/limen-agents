@@ -7,8 +7,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from limen_ai.llm.base import ChatClient, ChatMessage, LlmFactoryError
-from limen_ai.llm.budget import NO_BUDGET, Budget
+from limen_agents.llm.base import ChatClient, ChatMessage, LlmFactoryError
+from limen_agents.llm.budget import NO_BUDGET, Budget
 
 log = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ def system_and_body(messages: Sequence[ChatMessage]) -> tuple[str | None, list[d
 
 @dataclass
 class AnthropicChatClient:
-    """A :class:`~limen_ai.llm.base.ChatClient` on Claude."""
+    """A :class:`~limen_agents.llm.base.ChatClient` on Claude."""
 
     api_key: str
     model: str

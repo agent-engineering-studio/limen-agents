@@ -1,3 +1,3 @@
 # The spending cap
 
-::: limen_ai.llm.budget
+::: limen_agents.llm.budget

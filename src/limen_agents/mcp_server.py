@@ -9,8 +9,8 @@ Every answer names its source and the time of the data. The instructions the
 model receives are the rules of each library (``ANSWER_RULES``), joined: the
 model words the answer, it does not compute it.
 
-Needs the ``mcp`` extra. ``limen-ai-mcp`` serves on standard input and output;
-``limen-ai-mcp --http`` on ``127.0.0.1``.
+Needs the ``mcp`` extra. ``limen-agents-mcp`` serves on standard input and output;
+``limen-agents-mcp --http`` on ``127.0.0.1``.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from limen_ai.checks import unknown_numbers
+from limen_agents.checks import unknown_numbers
 
 log = logging.getLogger(__name__)
 
@@ -104,7 +104,7 @@ def create_server(
     name: str = "limen",
 ) -> MCPServer[Any]:
     """The server, with the library tools and ``extra_tools`` (read-only)."""
-    from limen_ai import __version__
+    from limen_agents import __version__
 
     state: dict[str, Clients] = {}
     refusals = _errors()
@@ -136,7 +136,7 @@ def create_server(
         name=name,
         title="Limen: open data on hazards in Italy",
         instructions=instructions(),
-        website_url="https://agentengineering.it/limen-ai/",
+        website_url="https://agentengineering.it/limen-agents/",
         version=__version__,
         lifespan=lifespan,
     )
@@ -287,8 +287,8 @@ ExtraTool = Callable[..., Awaitable[Any]]
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """``limen-ai-mcp``: standard input and output, or ``--http`` on 127.0.0.1."""
-    parser = argparse.ArgumentParser(prog="limen-ai-mcp", description=__doc__)
+    """``limen-agents-mcp``: standard input and output, or ``--http`` on 127.0.0.1."""
+    parser = argparse.ArgumentParser(prog="limen-agents-mcp", description=__doc__)
     parser.add_argument("--http", action="store_true", help="serve Streamable HTTP")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=HTTP_PORT)

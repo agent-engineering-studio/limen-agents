@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 import pytest
 
-from limen_ai.llm import (
+from limen_agents.llm import (
     NO_BUDGET,
     BudgetExceededError,
     ChatMessage,
@@ -22,12 +22,12 @@ from limen_ai.llm import (
     build,
     resolve,
 )
-from limen_ai.llm.anthropic import AnthropicChatClient, AnthropicFactory, system_and_body
-from limen_ai.llm.budget import first_of_next_month
-from limen_ai.llm.foundry import FoundryFactory
-from limen_ai.llm.http import post_with_retry
-from limen_ai.llm.openai import OpenAIChatClient, OpenAIFactory
-from limen_ai.llm.selfhosted import LlamaCppFactory, OllamaFactory, payload
+from limen_agents.llm.anthropic import AnthropicChatClient, AnthropicFactory, system_and_body
+from limen_agents.llm.budget import first_of_next_month
+from limen_agents.llm.foundry import FoundryFactory
+from limen_agents.llm.http import post_with_retry
+from limen_agents.llm.openai import OpenAIChatClient, OpenAIFactory
+from limen_agents.llm.selfhosted import LlamaCppFactory, OllamaFactory, payload
 
 MESSAGES = [ChatMessage("system", "be brief"), ChatMessage("user", "hi")]
 
@@ -234,7 +234,7 @@ def test_resolver_order_and_explicit_errors(monkeypatch: pytest.MonkeyPatch) -> 
     for provider in ("anthropic", "openai", "foundry"):
         with pytest.raises(LlmFactoryError):
             resolve(LlmConfig(provider=provider))  # type: ignore[arg-type]
-    monkeypatch.setattr("limen_ai.llm.resolver.sdk_available", lambda m: False)
+    monkeypatch.setattr("limen_agents.llm.resolver.sdk_available", lambda m: False)
     assert resolve(LlmConfig(anthropic_api_key="k", openai_api_key="o")).provider == "llamacpp"
 
 

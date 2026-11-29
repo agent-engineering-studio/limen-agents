@@ -6,13 +6,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from limen_ai.llm.base import ChatClient, ChatMessage, LlmFactoryError
-from limen_ai.llm.budget import NO_BUDGET, Budget
+from limen_agents.llm.base import ChatClient, ChatMessage, LlmFactoryError
+from limen_agents.llm.budget import NO_BUDGET, Budget
 
 
 @dataclass
 class OpenAIChatClient:
-    """A :class:`~limen_ai.llm.base.ChatClient` on chat completions."""
+    """A :class:`~limen_agents.llm.base.ChatClient` on chat completions."""
 
     api_key: str
     model: str

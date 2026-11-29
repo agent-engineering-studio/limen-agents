@@ -1,9 +1,9 @@
-# The card of limen-ai for the software catalogue of Developers Italia.
+# The card of limen-agents for the software catalogue of Developers Italia.
 # Check it with: docker run --rm -i italia/publiccode-parser-go /dev/stdin < publiccode.yml
 publiccodeYmlVersion: "0"
-name: limen-ai
-url: "https://github.com/agent-engineering-studio/limen-ai.git"
-landingURL: "https://agentengineering.it/limen-ai/"
+name: limen-agents
+url: "https://github.com/agent-engineering-studio/limen-agents.git"
+landingURL: "https://agentengineering.it/limen-agents/"
 releaseDate: "2026-11-29"
 softwareVersion: "0.1.0"
 platforms: [linux, mac, windows]
@@ -18,7 +18,7 @@ description:
   it:
     shortDescription: Il modulo di intelligenza artificiale di Limen, con un server MCP e un agente A2A
     longDescription: >
-      limen-ai raccoglie l'intelligenza artificiale di Limen, un sistema aperto di preallerta per
+      limen-agents raccoglie l'intelligenza artificiale di Limen, un sistema aperto di preallerta per
       frane, alluvioni e incendi in Italia. Dà accesso ai modelli linguistici di più fornitori
       (Anthropic, OpenAI, Microsoft Foundry, Ollama, llama.cpp) dietro un'interfaccia sola, con un
       tetto di spesa mensile. Controlla che ogni numero di un testo scritto da un modello venga dai
@@ -35,7 +35,7 @@ description:
   en:
     shortDescription: The AI module of Limen, with an MCP server and an A2A agent
     longDescription: >
-      limen-ai holds the artificial intelligence of Limen, an open early-warning system for
+      limen-agents holds the artificial intelligence of Limen, an open early-warning system for
       landslides, floods and wildfires in Italy. It gives access to language models from several
       providers (Anthropic, OpenAI, Microsoft Foundry, Ollama, llama.cpp) behind one interface,
       with a monthly spending cap. It checks that every number in a text written by a model comes

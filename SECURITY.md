@@ -10,7 +10,7 @@ What the project handles, to judge a report:
 - **Keys.** The providers take API keys as arguments; the package never
   writes them to logs, files or answers. Keep them in the environment of the
   application that builds the `LlmConfig`.
-- **Servers.** `limen-ai-mcp --http` and `limen-ai-a2a` listen on `127.0.0.1`
+- **Servers.** `limen-agents-mcp --http` and `limen-agents-a2a` listen on `127.0.0.1`
   by default and have no authentication: put a proxy with authentication in
   front of them before exposing them to a network.
 - **Tools.** Every tool of the MCP server reads public open data and changes

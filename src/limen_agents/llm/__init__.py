@@ -2,11 +2,11 @@
 
 :class:`ChatClient` is the only thing an agent depends on. :func:`resolve` picks
 the provider from a :class:`LlmConfig`: Anthropic, OpenAI, Microsoft Foundry,
-Ollama or llama.cpp. A :class:`~limen_ai.llm.budget.Budget` caps the paid ones.
+Ollama or llama.cpp. A :class:`~limen_agents.llm.budget.Budget` caps the paid ones.
 """
 
-from limen_ai.llm.base import ChatClient, ChatMessage, LlmClientFactory, LlmFactoryError, Role
-from limen_ai.llm.budget import (
+from limen_agents.llm.base import ChatClient, ChatMessage, LlmClientFactory, LlmFactoryError, Role
+from limen_agents.llm.budget import (
     NO_BUDGET,
     Budget,
     BudgetExceededError,
@@ -14,8 +14,8 @@ from limen_ai.llm.budget import (
     NoBudget,
     SpendStore,
 )
-from limen_ai.llm.resolver import LlmConfig, Provider, build, resolve
-from limen_ai.llm.stub import StubChatClient, StubLlmClientFactory
+from limen_agents.llm.resolver import LlmConfig, Provider, build, resolve
+from limen_agents.llm.stub import StubChatClient, StubLlmClientFactory
 
 __all__ = [
     "NO_BUDGET",

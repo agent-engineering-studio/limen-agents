@@ -1,3 +1,3 @@
 # The MCP server
 
-::: limen_ai.mcp_server
+::: limen_agents.mcp_server

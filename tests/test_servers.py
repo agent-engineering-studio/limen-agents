@@ -10,10 +10,10 @@ import pytest
 from limen_core.evidence import Clients
 from mcp.client import Client
 
-from limen_ai import __version__
-from limen_ai.a2a import USAGE, agent_card, create_app, evidence_answer
-from limen_ai.checks import evaluate_briefing, unknown_numbers
-from limen_ai.mcp_server import create_server, instructions
+from limen_agents import __version__
+from limen_agents.a2a import USAGE, agent_card, create_app, evidence_answer
+from limen_agents.checks import evaluate_briefing, unknown_numbers
+from limen_agents.mcp_server import create_server, instructions
 
 
 class _Fake:
