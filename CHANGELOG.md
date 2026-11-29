@@ -6,8 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
 ### Added
 
+- `limen_agents.chat`, the chat agents moved from Limen
+  (`limen.agents.chat_agents`), with the same prompts byte for byte, the same
+  checks, fallbacks and log events: `BriefingAgent`, `RiskAnalystAgent`,
+  `StoryTranslator`, `FaithfulnessReviewer`, `EventExtractor` and
+  `rephrase_data_quality`. The prompts ship as package data in
+  `limen_agents.chat.prompts`; `limen_agents.chat.registry` gives
+  `PROMPT_PACKAGE`, `prompt_file`, `has_narrative` and `read_prompt`.
+- `limen_agents.grounding`, the KG grounding moved from Limen
+  (`limen.agents.grounding` and `limen.knowledge.schema`): `KgClient`,
+  `GroundingService`, `format_citations`, `without_citations` and the
+  sidecar payloads.
+- The `chat` extra (`structlog`, `limen-core[idrogeo]~=0.9.0`). The reviewer
+  and the extractor also need `providers`.
 - The agent eval, ported from ispra-idrogeo (removed there in 0.17.0 with
   its MCP server): `evals/`, not shipped in the package. 31 questions on the
   ISPRA data, the truth recomputed live on every run, graded on correctness,
@@ -17,6 +32,24 @@ All notable changes to this project are documented here. The format follows
   runs it live (paid; the key only from `ANTHROPIC_API_KEY`; models
   `claude-sonnet-5-5` by default, or `claude-opus-5-5`); `make eval-dry`
   runs it offline with an oracle and fixture truths, and CI runs that.
+
+### Changed
+
+- The application's pieces are parameters, so nothing imports Limen:
+  `KgClient` takes its settings as keyword arguments and an optional
+  `httpx.AsyncClient`; `GroundingService` takes a `Cache` (`get_json`,
+  `set_json`) and its settings; `EventExtractor` reads any `Headline`
+  (`titolo`, `testata`, `url`, `pubblicato`); `BriefingAgent` takes
+  `region_code`, with Limen's regional AOI ids as the default.
+- The IFFI reliability and the grounding of IdroGEO and rain numbers come from
+  limen-core 0.9 (`limen_core.iffi`, `limen_core.idrogeo_grounding`,
+  `limen_core.rain_grounding`): limen-agents imports no open-data library.
+- limen-core `~=0.9.0`, also in the `mcp` extra.
+- Public names in English (for example `TraduttoreRacconti.traduci` is
+  `StoryTranslator.translate`). The JSON fields the models return and Limen
+  stores keep their names (`Translation.testo`, `Verdict.fedele`,
+  `ExtractedEvent.giorno`, `RiskAnalysis.driver`, …), and so do the prompt
+  files and the log events.
 
 ## [0.3.0] - 2026-11-29
 

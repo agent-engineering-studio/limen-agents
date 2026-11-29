@@ -3,6 +3,7 @@
 The AI module of [Limen](https://github.com/agent-engineering-studio/limen), an open early-warning system for landslides, floods and wildfires in Italy. It contains:
 - the language model providers behind one interface, with a spending cap;
 - the checks that keep a model's numbers honest;
+- **the chat agents** that put Limen's assessments into words, with the KG grounding of their citations;
 - **the one MCP server of the project**;
 - Limen as an **A2A agent**.
 
@@ -10,6 +11,7 @@ The AI module of [Limen](https://github.com/agent-engineering-studio/limen), an 
 pip install "limen-agents[mcp]"        # the MCP server over the open-data libraries
 pip install "limen-agents[a2a]"        # the A2A agent
 pip install "limen-agents[providers]"  # the Anthropic and OpenAI SDKs
+pip install "limen-agents[chat]"       # the chat agents and the KG grounding
 ```
 
 Python 3.12+. Apache-2.0.
@@ -21,8 +23,55 @@ The project is split by job:
 - **The open-data libraries** handle data and nothing else, and none of them has a server of its own. They are dpc-radar, rainfall-thresholds, ispra-idrogeo, ingv-shakemap, glofas-ewds, fwi-chain, effis-client, firms-client, copernicus-ems, egms-client and imageserver-export.
 - **[limen-core](https://github.com/agent-engineering-studio/limen-core)** joins the libraries: scoring, verification, the evidence of a cell. It is the only package that reaches them.
 - **[limen-ml](https://github.com/agent-engineering-studio/limen-ml)** trains and serves the models.
-- **limen-agents** (this package) is where a language model enters: providers, budget, checks, and the servers for assistants and agents.
+- **limen-agents** (this package) is where a language model enters: providers, budget, checks, the chat agents, and the servers for assistants and agents.
 - **Limen** is the application: the database, the scheduler, the API, the alerts and the page. It uses limen-core and limen-agents.
+
+## The chat agents
+
+`limen_agents.chat` holds the agents that put the deterministic engine's output into words. None of them is authoritative: they reformulate, never change a score, and each has a deterministic fallback. Their Italian prompts ship in the package (`limen_agents.chat.prompts`); a hazard gets a narrative by dropping `briefing.<hazard>.it.md` and `risk_analyst.<hazard>.it.md` there (`has_narrative`, `prompt_file`).
+
+- `RiskAnalystAgent(client).analyse(assessment, evidence=())`: a `RiskAnalysis` JSON, with one repair retry and a neutral fallback; `ungrounded_numbers` lists the numbers of its anomalies that are neither in the summary nor in the `limen_core.evidence` it was given.
+- `BriefingAgent(client, grounding=None, region_code=region_code).brief(assessment, analysis)`: the Italian story, 220 to 400 words, or `deterministic_briefing` when the model fails. Its rain numbers are checked against the rain event (`limen_core.rain_grounding`) and, for landslides, its IFFI numbers against the reliability of the inventory in the region (`limen_core.iffi`, `limen_core.idrogeo_grounding`): a number not found becomes a warning, the text is not changed.
+- `StoryTranslator(client).translate(text, anomalies)`: the English version, accepted only with exactly the same numbers.
+- `rephrase_data_quality(client, lines)`: the nightly data-quality lines as a paragraph, dropped if it adds a number.
+- `FaithfulnessReviewer` and `EventExtractor`: a second model judging a story against its data, and the events the press headlines tell, both on Anthropic Message Batches (they also need `providers`).
+
+They take a `ChatClient` from `limen_agents.llm` and log with structlog; the event names (`llm.fallback`, `briefing.length`, `traduzione.numeri_diversi`, …) are the ones Limen's dashboards read.
+
+The application's pieces are passed in. This is how Limen wires them:
+
+```python
+from limen_agents.chat import BriefingAgent, EventExtractor
+from limen_agents.grounding import GroundingService, KgClient
+
+kg = KgClient(
+    base_url=settings.kg.base_url,
+    thread_id=settings.kg.thread_id,
+    timeout_seconds=settings.kg.timeout_seconds,
+    api_token=settings.kg.api_token,  # a SecretStr, never in a repr
+    enabled=settings.kg.enabled,
+    http_client=await SharedHttpClient.get(),  # optional: Limen's pooled client
+)
+grounding = GroundingService(
+    client=kg,
+    cache=postgres_cache,  # anything with get_json / set_json(…, ttl_seconds=)
+    enabled=settings.kg.enabled,
+    timeout_seconds=settings.kg.timeout_seconds,
+    cache_ttl_seconds=settings.kg.cache_ttl_seconds,
+    top_k=settings.kg.top_k,
+)
+briefer = BriefingAgent(factory.create("Briefing"), grounding=grounding)
+
+extractor = EventExtractor(api_key=key, model=model, max_wait_s=3600)
+events = await extractor.extract({HazardType.LANDSLIDE: titoli})  # Limen's `Titolo` is a `Headline`
+```
+
+- **The KG client** takes its settings as arguments; without `http_client` it opens its own and `aclose()` (or `async with`) closes it.
+- **The cache** is a `Cache` protocol of two methods, `get_json(key)` and `set_json(key, value, *, ttl_seconds)`: Limen passes its Postgres `app_cache`.
+- **The headlines** are a `Headline` protocol (`titolo`, `testata`, `url`, `pubblicato`): a frozen dataclass with those fields fits.
+- **The regions**: the IFFI note of a landslide story needs the ISTAT code of the AOI's region. The default reads Limen's regional AOI ids (`it-puglia` → 16, `ITALIAN_REGION_CODES`); an application with other ids passes `region_code=`.
+
+`limen_agents.grounding.schema` holds the payloads of the KG sidecar (`GroundingQuery`, `GroundingResult`, `Passage`, `IngestDocument`, `IngestRequest`), and `format_citations` the «Fonti» block appended to the story.
 
 ## The MCP server
 
