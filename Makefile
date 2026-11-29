@@ -1,4 +1,4 @@
-.PHONY: help check lint format typecheck test build docs
+.PHONY: help check lint format typecheck test build docs eval eval-dry
 
 help:
 	@echo "make check      lint, types and tests: the gate CI runs"
@@ -8,6 +8,8 @@ help:
 	@echo "make test       pytest with coverage"
 	@echo "make build      the wheel and the sdist"
 	@echo "make docs       the documentation site"
+	@echo "make eval-dry   the agent eval offline: an oracle, no key, no cost"
+	@echo "make eval       the agent eval of Claude (paid API calls, ANTHROPIC_API_KEY)"
 
 check: lint typecheck test
 
@@ -30,3 +32,11 @@ build:
 
 docs:
 	uv run --group docs zensical build --clean --strict
+
+# The agent eval (evals/): Claude on the MCP server. Not shipped in the package.
+eval-dry:
+	uv run python -m evals.run --dry $(ARGS)
+
+# Paid API calls (about $0.05 a case on claude-sonnet-5-5): ARGS="--limit 5" for a pilot.
+eval:
+	uv run python -m evals.run $(ARGS)

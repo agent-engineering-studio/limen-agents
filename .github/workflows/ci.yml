@@ -27,6 +27,8 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy
       - run: uv run pytest --cov --cov-report=term-missing
+      # The agent eval offline: an oracle in place of Claude, no key, no cost.
+      - run: uv run python -m evals.run --dry
       - run: uv build
 
   publiccode:
