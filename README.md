@@ -48,9 +48,11 @@ An application adds its own tools. Limen adds its assessments and alerts this wa
 ```python
 from limen_ai.mcp_server import create_server
 
+
 async def assessment(aoi: str) -> dict:
     """The latest assessment of an area."""
     ...
+
 
 server = create_server(extra_tools=[assessment])
 ```
