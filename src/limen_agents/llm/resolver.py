@@ -10,13 +10,19 @@ The order, when ``provider`` is not given:
 A cloud key whose SDK is missing does not crash: the self-hosted engine is the
 intended one where the SDKs are not installed. ``provider`` set explicitly
 wins, and fails loudly when its credentials are missing.
+
+:func:`choose` makes the decision and :func:`build` constructs the library's
+factory. An application with its own factories keeps the decision and replaces
+the construction: ``resolve(config, builders={...})``. It can also take the
+events (``on_event``) to log them its own way, and catch
+:class:`MissingCredentialsError` to word the error for its operators.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -36,6 +42,34 @@ from limen_agents.llm.selfhosted import (
 log = logging.getLogger(__name__)
 
 Provider = Literal["anthropic", "openai", "foundry", "ollama", "llamacpp"]
+
+#: Builds the factory of one provider from the configuration.
+Builder = Callable[["LlmConfig"], LlmClientFactory]
+
+#: Receives each decision of :func:`choose`: ``(event, provider)``, the events
+#: being ``llm.resolver.explicit``, ``llm.resolver.autodetect``,
+#: ``llm.resolver.sdk_missing`` and ``llm.resolver.fallback``.
+OnEvent = Callable[[str, "Provider"], None]
+
+
+class MissingCredentialsError(LlmFactoryError):
+    """``provider`` was set explicitly but its credentials are not.
+
+    ``provider`` and ``missing`` (what is not set, in plain words) let an
+    application reword the error, for instance with its environment variables.
+    """
+
+    def __init__(self, provider: Provider, missing: str) -> None:
+        super().__init__(f"provider {provider} but no {missing}")
+        self.provider: Provider = provider
+        self.missing = missing
+
+
+_MISSING: dict[str, str] = {
+    "anthropic": "Anthropic API key",
+    "openai": "OpenAI API key",
+    "foundry": "Foundry endpoint and key pair",
+}
 
 
 @dataclass(frozen=True)
@@ -150,36 +184,87 @@ def build(
     )
 
 
+def _log(event: str, provider: Provider) -> None:
+    level = logging.WARNING if event == "llm.resolver.sdk_missing" else logging.INFO
+    log.log(level, event, extra={"provider": provider})
+
+
+def choose(
+    config: LlmConfig,
+    *,
+    sdk_available: Callable[[str], bool] | None = None,
+    on_event: OnEvent | None = None,
+) -> Provider:
+    """The provider the configuration selects, in the order of the module docstring.
+
+    ``sdk_available`` replaces the import probe (the module's
+    :func:`sdk_available` by default); ``on_event`` receives each decision
+    instead of this module's logger. An explicit provider without its
+    credentials raises :class:`MissingCredentialsError`.
+    """
+    # The parameter shadows the module's function: read it at call time, so a
+    # test that patches the module's ``sdk_available`` still takes effect.
+    probe = sdk_available if sdk_available is not None else globals()["sdk_available"]
+    emit = on_event if on_event is not None else _log
+    explicit = config.provider
+    if explicit is not None:
+        emit("llm.resolver.explicit", explicit)
+        present = {
+            "anthropic": config.has_anthropic,
+            "openai": config.has_openai,
+            "foundry": config.has_foundry,
+        }
+        if not present.get(explicit, True):
+            raise MissingCredentialsError(explicit, _MISSING[explicit])
+        return explicit
+    cloud: tuple[tuple[Provider, bool], ...] = (
+        ("anthropic", config.has_anthropic),
+        ("openai", config.has_openai),
+    )
+    for provider, present_key in cloud:
+        if present_key:
+            if probe(provider):
+                emit("llm.resolver.autodetect", provider)
+                return provider
+            emit("llm.resolver.sdk_missing", provider)
+    if config.has_foundry:
+        emit("llm.resolver.autodetect", "foundry")
+        return "foundry"
+    emit("llm.resolver.fallback", "llamacpp")
+    return "llamacpp"
+
+
 def resolve(
     config: LlmConfig,
     *,
     budget: Budget = NO_BUDGET,
     post: Post = post_with_retry,
     budgets: Mapping[str, Budget] | None = None,
+    builders: Mapping[Provider, Builder] | None = None,
+    sdk_available: Callable[[str], bool] | None = None,
+    on_event: OnEvent | None = None,
 ) -> LlmClientFactory:
-    """The factory the configuration selects, in the order of the module docstring."""
-    explicit = config.provider
-    if explicit is not None:
-        log.info("llm.resolver.explicit", extra={"provider": explicit})
-        if explicit == "anthropic" and not config.has_anthropic:
-            raise LlmFactoryError("provider anthropic but no Anthropic API key")
-        if explicit == "openai" and not config.has_openai:
-            raise LlmFactoryError("provider openai but no OpenAI API key")
-        if explicit == "foundry" and not config.has_foundry:
-            raise LlmFactoryError("provider foundry but no Foundry endpoint and key pair")
-        return build(config, explicit, budget=budget, post=post, budgets=budgets)
-    if config.has_anthropic:
-        if sdk_available("anthropic"):
-            return build(config, "anthropic", budget=budget, budgets=budgets)
-        log.warning("llm.resolver.sdk_missing", extra={"provider": "anthropic"})
-    if config.has_openai:
-        if sdk_available("openai"):
-            return build(config, "openai", budget=budget, budgets=budgets)
-        log.warning("llm.resolver.sdk_missing", extra={"provider": "openai"})
-    if config.has_foundry:
-        return build(config, "foundry", budget=budget, budgets=budgets)
-    log.info("llm.resolver.fallback", extra={"provider": "llamacpp"})
-    return build(config, "llamacpp", budget=budget, post=post, budgets=budgets)
+    """The factory the configuration selects, in the order of the module docstring.
+
+    A provider named in ``builders`` is built by that function, which gets the
+    configuration and nothing else (``budget``, ``post`` and ``budgets`` are
+    for the library's own factories); the others by :func:`build`.
+    ``sdk_available`` and ``on_event`` go to :func:`choose`.
+    """
+    provider = choose(config, sdk_available=sdk_available, on_event=on_event)
+    if builders is not None and provider in builders:
+        return builders[provider](config)
+    return build(config, provider, budget=budget, post=post, budgets=budgets)
 
 
-__all__ = ["LlmConfig", "Provider", "build", "resolve", "sdk_available"]
+__all__ = [
+    "Builder",
+    "LlmConfig",
+    "MissingCredentialsError",
+    "OnEvent",
+    "Provider",
+    "build",
+    "choose",
+    "resolve",
+    "sdk_available",
+]

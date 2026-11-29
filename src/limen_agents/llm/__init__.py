@@ -1,8 +1,9 @@
 """LLM providers behind one small Protocol, with a spending cap.
 
-:class:`ChatClient` is the only thing an agent depends on. :func:`resolve` picks
-the provider from a :class:`LlmConfig`: Anthropic, OpenAI, Microsoft Foundry,
-Ollama or llama.cpp. A :class:`~limen_agents.llm.budget.Budget` caps the paid ones.
+:class:`ChatClient` is the only thing an agent depends on. :func:`choose` picks
+the provider from a :class:`LlmConfig` (Anthropic, OpenAI, Microsoft Foundry,
+Ollama or llama.cpp) and :func:`resolve` builds it, with the application's
+factories when it gives them. A :class:`~limen_agents.llm.budget.Budget` caps the paid ones.
 """
 
 from limen_agents.llm.base import ChatClient, ChatMessage, LlmClientFactory, LlmFactoryError, Role
@@ -14,7 +15,14 @@ from limen_agents.llm.budget import (
     NoBudget,
     SpendStore,
 )
-from limen_agents.llm.resolver import LlmConfig, Provider, build, resolve
+from limen_agents.llm.resolver import (
+    LlmConfig,
+    MissingCredentialsError,
+    Provider,
+    build,
+    choose,
+    resolve,
+)
 from limen_agents.llm.stub import StubChatClient, StubLlmClientFactory
 
 __all__ = [
@@ -26,6 +34,7 @@ __all__ = [
     "LlmClientFactory",
     "LlmConfig",
     "LlmFactoryError",
+    "MissingCredentialsError",
     "MonthlyBudget",
     "NoBudget",
     "Provider",
@@ -34,5 +43,6 @@ __all__ = [
     "StubChatClient",
     "StubLlmClientFactory",
     "build",
+    "choose",
     "resolve",
 ]

@@ -111,7 +111,13 @@ text = await client.chat([ChatMessage("user", "...")])
 3. Microsoft Foundry;
 4. llama.cpp, the self-hosted fallback.
 
-Ollama is chosen only explicitly. A `MonthlyBudget` over a store you provide caps the paid models; when the spend cannot be read, it lets no call through.
+Ollama is chosen only explicitly. `choose(config)` gives the decision alone. An application with its own factories keeps the decision and builds the provider itself:
+
+```python
+factory = resolve(config, builders={"anthropic": my_anthropic, "llamacpp": my_llamacpp})
+```
+
+Each builder gets the `LlmConfig`; a provider not named there gets the library's factory. `on_event` receives the decisions in place of the module's logger, and an explicit provider without credentials raises `MissingCredentialsError`, whose `provider` lets the application word the error for its operators. A `MonthlyBudget` over a store you provide caps the paid models; when the spend cannot be read, it lets no call through.
 
 ## Checks
 

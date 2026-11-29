@@ -17,9 +17,11 @@ from limen_agents.llm import (
     ChatMessage,
     LlmConfig,
     LlmFactoryError,
+    MissingCredentialsError,
     MonthlyBudget,
     StubLlmClientFactory,
     build,
+    choose,
     resolve,
 )
 from limen_agents.llm.anthropic import AnthropicChatClient, AnthropicFactory, system_and_body
@@ -306,3 +308,54 @@ def test_a_provider_can_have_its_own_budget() -> None:
     gpt = build(config, "openai", budget=capped, budgets=uncapped)
     assert isinstance(claude, AnthropicFactory) and claude.budget is capped
     assert isinstance(gpt, OpenAIFactory) and gpt.budget is NO_BUDGET
+
+
+def test_choose_names_the_provider_without_building_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert choose(LlmConfig()) == "llamacpp"
+    assert choose(LlmConfig(anthropic_api_key="k", openai_api_key="o")) == "anthropic"
+    assert choose(LlmConfig(provider="ollama")) == "ollama"
+    assert choose(LlmConfig(anthropic_api_key="k"), sdk_available=lambda m: False) == "llamacpp"
+    monkeypatch.setattr("limen_agents.llm.resolver.sdk_available", lambda m: False)
+    assert choose(LlmConfig(openai_api_key="o")) == "llamacpp"
+    assert choose(LlmConfig(openai_api_key="o"), sdk_available=lambda m: True) == "openai"
+
+
+def test_choose_reports_its_events() -> None:
+    seen: list[tuple[str, str]] = []
+    config = LlmConfig(anthropic_api_key="k", openai_api_key="o")
+    choose(config, sdk_available=lambda m: m == "openai", on_event=lambda e, p: seen.append((e, p)))
+    assert seen == [
+        ("llm.resolver.sdk_missing", "anthropic"),
+        ("llm.resolver.autodetect", "openai"),
+    ]
+    seen.clear()
+    choose(LlmConfig(provider="llamacpp"), on_event=lambda e, p: seen.append((e, p)))
+    assert seen == [("llm.resolver.explicit", "llamacpp")]
+    seen.clear()
+    choose(LlmConfig(), on_event=lambda e, p: seen.append((e, p)))
+    assert seen == [("llm.resolver.fallback", "llamacpp")]
+
+
+def test_missing_credentials_carry_the_provider() -> None:
+    with pytest.raises(MissingCredentialsError) as caught:
+        choose(LlmConfig(provider="foundry"))
+    assert caught.value.provider == "foundry"
+    assert caught.value.missing == "Foundry endpoint and key pair"
+    assert str(caught.value) == "provider foundry but no Foundry endpoint and key pair"
+    assert isinstance(caught.value, LlmFactoryError)
+
+
+def test_builders_replace_the_construction_of_their_provider() -> None:
+    mine = StubLlmClientFactory()
+    builders = {"llamacpp": lambda config: mine}
+    assert resolve(LlmConfig(), builders=builders) is mine  # type: ignore[arg-type]
+    other = resolve(LlmConfig(provider="ollama"), builders=builders)  # type: ignore[arg-type]
+    assert isinstance(other, OllamaFactory)
+    received: list[LlmConfig] = []
+    config = LlmConfig(openai_api_key="o")
+    resolve(
+        config,
+        builders={"openai": lambda c: received.append(c) or mine},
+        sdk_available=lambda m: True,
+    )
+    assert received == [config]
