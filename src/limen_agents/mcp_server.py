@@ -19,10 +19,12 @@ import argparse
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
 from typing import Any
 
 from limen_core.evidence import READINGS, Ask, Cell, Clients, gather, plan, render
+from mcp.server.extension import Extension
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
@@ -33,6 +35,24 @@ log = logging.getLogger(__name__)
 
 #: Every tool here reads open data on the network and changes nothing.
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
+#: A tool of the application that changes its state (runs a job, writes a table).
+WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+
+
+@dataclass(frozen=True)
+class Tool:
+    """An application tool with its own name or annotations.
+
+    A bare function in ``extra_tools`` is read-only and named after itself;
+    wrap it in ``Tool`` when it writes (``annotations=WRITES``) or when the
+    name the clients know differs from the function's.
+    """
+
+    fn: Callable[..., Any]
+    name: str | None = None
+    annotations: ToolAnnotations = field(default_factory=lambda: READ_ONLY)
+
+
 HTTP_PORT = 8790
 
 HEADER = """\
@@ -52,7 +72,7 @@ The rules of each source follow.
 """
 
 
-def instructions() -> str:
+def default_instructions() -> str:
     """The header and the ``ANSWER_RULES`` of every library the tools read."""
     from dpc_radar.facts import ANSWER_RULES as RADAR
     from effis_client import ANSWER_RULES as EFFIS
@@ -100,10 +120,20 @@ def _day(text: str | None) -> datetime:
 def create_server(
     *,
     clients: Callable[[], Clients] = Clients,
-    extra_tools: Sequence[Callable[..., Any]] = (),
+    extra_tools: Sequence[Callable[..., Any] | Tool] = (),
     name: str = "limen",
+    instructions: str | None = None,
+    evidence_tools: bool = True,
+    extensions: Sequence[Extension] = (),
+    title: str = "Limen: open data on hazards in Italy",
 ) -> MCPServer[Any]:
-    """The server, with the library tools and ``extra_tools`` (read-only)."""
+    """The server, with the library tools and ``extra_tools``.
+
+    ``instructions`` replaces the default ones (:func:`default_instructions`).
+    ``evidence_tools=False`` leaves out the eight tools on the open data, and
+    opens no client: the server is then only the application's tools.
+    ``extensions`` are MCP extensions (SEP-2133), such as new request methods.
+    """
     from limen_agents import __version__
 
     state: dict[str, Clients] = {}
@@ -111,6 +141,9 @@ def create_server(
 
     @asynccontextmanager
     async def lifespan(_: MCPServer[Any]) -> AsyncIterator[None]:
+        if not evidence_tools:
+            yield
+            return
         async with clients() as opened:
             state["clients"] = opened
             try:
@@ -134,11 +167,12 @@ def create_server(
 
     server: MCPServer[Any] = MCPServer(
         name=name,
-        title="Limen: open data on hazards in Italy",
-        instructions=instructions(),
+        title=title,
+        instructions=default_instructions() if instructions is None else instructions,
         website_url="https://agentengineering.it/limen-agents/",
         version=__version__,
         lifespan=lifespan,
+        extensions=list(extensions),
     )
 
     async def rain_at(lon: float, lat: float, hours: int = 24) -> dict[str, Any]:
@@ -267,7 +301,7 @@ def create_server(
         missing = unknown_numbers(text, source)
         return {"not_in_the_source": missing, "faithful": not missing}
 
-    tools: list[Callable[..., Any]] = [
+    own_tools: list[Callable[..., Any]] = [
         rain_at,
         storms_now,
         landslides_near,
@@ -276,10 +310,11 @@ def create_server(
         fires_in_area,
         evidence,
         check_numbers,
-        *extra_tools,
     ]
+    tools = [Tool(fn) for fn in own_tools] if evidence_tools else []
+    tools += [t if isinstance(t, Tool) else Tool(t) for t in extra_tools]
     for tool in tools:
-        server.add_tool(tool, annotations=READ_ONLY)
+        server.add_tool(tool.fn, name=tool.name, annotations=tool.annotations)
     return server
 
 
@@ -301,4 +336,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         server.run("stdio")
 
 
-__all__ = ["HEADER", "HTTP_PORT", "READ_ONLY", "ExtraTool", "create_server", "instructions", "main"]
+#: The old name of :func:`default_instructions`.
+instructions = default_instructions
+
+__all__ = [
+    "HEADER",
+    "HTTP_PORT",
+    "READ_ONLY",
+    "WRITES",
+    "ExtraTool",
+    "Tool",
+    "create_server",
+    "default_instructions",
+    "instructions",
+    "main",
+]

@@ -35,7 +35,7 @@ def system_and_body(messages: Sequence[ChatMessage]) -> tuple[str | None, list[d
 class AnthropicChatClient:
     """A :class:`~limen_agents.llm.base.ChatClient` on Claude."""
 
-    api_key: str
+    api_key: str = field(repr=False)
     model: str
     role: str = "?"
     budget: Budget = field(default=NO_BUDGET)
@@ -101,7 +101,7 @@ class AnthropicChatClient:
 class AnthropicFactory:
     """One :class:`AnthropicChatClient` per role, with the role's model."""
 
-    api_key: str
+    api_key: str = field(repr=False)
     role_models: dict[str, str]
     provider: str = "anthropic"
     default_model: str = "claude-haiku-5-5"

@@ -201,3 +201,50 @@ def test_checks() -> None:
     assert unknown_numbers("caddero 50 mm", "rain 48.6") == ["50"]
     short = evaluate_briefing("- emergenza", allowed_numbers=set())
     assert not short.passed and any("emergenza" in v for v in short.violations)
+
+
+async def test_an_application_server_has_only_its_tools() -> None:
+    from mcp.server.extension import Extension, MethodBinding
+    from mcp_types import RequestParams
+
+    from limen_agents.mcp_server import WRITES, Tool
+
+    async def summary(aoi: str) -> dict[str, Any]:
+        """Read the latest assessment."""
+        return {"aoi": aoi}
+
+    async def run_job(aoi: str) -> dict[str, Any]:
+        """Run a job: it writes."""
+        return {"ran": aoi}
+
+    async def listing(_ctx: Any, _params: RequestParams) -> dict[str, Any]:
+        return {"events": []}
+
+    class Events(Extension):
+        identifier = "it.example/events"
+
+        def methods(self) -> list[MethodBinding]:
+            return [MethodBinding("events/list", RequestParams, listing)]
+
+    def no_clients() -> Clients:
+        raise AssertionError("an application server opens no library client")
+
+    server = create_server(
+        clients=no_clients,
+        evidence_tools=False,
+        instructions="Only the app.",
+        name="app-ops",
+        extra_tools=[summary, Tool(run_job, name="tool_run_job", annotations=WRITES)],
+        extensions=[Events()],
+    )
+    async with Client(server) as client:
+        assert client.instructions == "Only the app."
+        assert client.server_info is not None and client.server_info.name == "app-ops"
+        assert "it.example/events" in (client.server_capabilities.extensions or {})
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+        assert set(tools) == {"summary", "tool_run_job"}
+        assert tools["summary"].annotations is not None
+        assert tools["summary"].annotations.read_only_hint is True
+        written = tools["tool_run_job"].annotations
+        assert written is not None and written.read_only_hint is False
+        assert _data(await client.call_tool("tool_run_job", {"aoi": "x"})) == {"ran": "x"}

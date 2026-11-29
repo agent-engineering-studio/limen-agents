@@ -52,18 +52,18 @@ class LlmConfig:
     provider: Provider | None = None
     role_models: Mapping[str, str] = field(default_factory=dict)
     declared_role_models: Mapping[str, str] = field(default_factory=dict)
-    anthropic_api_key: str | None = None
-    openai_api_key: str | None = None
+    anthropic_api_key: str | None = field(default=None, repr=False)
+    openai_api_key: str | None = field(default=None, repr=False)
     azure_endpoint: str | None = None
-    azure_api_key: str | None = None
+    azure_api_key: str | None = field(default=None, repr=False)
     foundry_anthropic_endpoint: str | None = None
-    foundry_anthropic_api_key: str | None = None
+    foundry_anthropic_api_key: str | None = field(default=None, repr=False)
     ollama_base_url: str = "http://localhost:11434"
-    ollama_api_key: str | None = None
+    ollama_api_key: str | None = field(default=None, repr=False)
     ollama_model: str = "qwen3.6:latest"
     ollama_timeout_s: float = OLLAMA_TIMEOUT_S
     llamacpp_base_url: str = "http://localhost:8080"
-    llamacpp_api_key: str | None = None
+    llamacpp_api_key: str | None = field(default=None, repr=False)
     llamacpp_model: str = "qwen3.5-9b"
     llamacpp_timeout_s: float = LLAMACPP_TIMEOUT_S
     llamacpp_role_timeouts: Mapping[str, float] = field(default_factory=dict)
@@ -99,8 +99,16 @@ def build(
     *,
     budget: Budget = NO_BUDGET,
     post: Post = post_with_retry,
+    budgets: Mapping[str, Budget] | None = None,
 ) -> LlmClientFactory:
-    """The factory of ``provider``, without checking credentials."""
+    """The factory of ``provider``, without checking credentials.
+
+    ``budgets`` gives a provider its own budget; a provider it does not
+    name gets ``budget``. Pass ``budgets={"openai": NO_BUDGET}`` to cap
+    only the others.
+    """
+    if budgets is not None and provider in budgets:
+        budget = budgets[provider]
     if provider == "anthropic":
         assert config.anthropic_api_key is not None
         return AnthropicFactory(
@@ -147,6 +155,7 @@ def resolve(
     *,
     budget: Budget = NO_BUDGET,
     post: Post = post_with_retry,
+    budgets: Mapping[str, Budget] | None = None,
 ) -> LlmClientFactory:
     """The factory the configuration selects, in the order of the module docstring."""
     explicit = config.provider
@@ -158,19 +167,19 @@ def resolve(
             raise LlmFactoryError("provider openai but no OpenAI API key")
         if explicit == "foundry" and not config.has_foundry:
             raise LlmFactoryError("provider foundry but no Foundry endpoint and key pair")
-        return build(config, explicit, budget=budget, post=post)
+        return build(config, explicit, budget=budget, post=post, budgets=budgets)
     if config.has_anthropic:
         if sdk_available("anthropic"):
-            return build(config, "anthropic", budget=budget)
+            return build(config, "anthropic", budget=budget, budgets=budgets)
         log.warning("llm.resolver.sdk_missing", extra={"provider": "anthropic"})
     if config.has_openai:
         if sdk_available("openai"):
-            return build(config, "openai", budget=budget)
+            return build(config, "openai", budget=budget, budgets=budgets)
         log.warning("llm.resolver.sdk_missing", extra={"provider": "openai"})
     if config.has_foundry:
-        return build(config, "foundry", budget=budget)
+        return build(config, "foundry", budget=budget, budgets=budgets)
     log.info("llm.resolver.fallback", extra={"provider": "llamacpp"})
-    return build(config, "llamacpp", budget=budget, post=post)
+    return build(config, "llamacpp", budget=budget, post=post, budgets=budgets)
 
 
 __all__ = ["LlmConfig", "Provider", "build", "resolve", "sdk_available"]

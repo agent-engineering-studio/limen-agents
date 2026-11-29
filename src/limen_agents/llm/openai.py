@@ -14,7 +14,7 @@ from limen_agents.llm.budget import NO_BUDGET, Budget
 class OpenAIChatClient:
     """A :class:`~limen_agents.llm.base.ChatClient` on chat completions."""
 
-    api_key: str
+    api_key: str = field(repr=False)
     model: str
     base_url: str | None = None
     role: str = "?"
@@ -63,7 +63,7 @@ class OpenAIChatClient:
 class OpenAIFactory:
     """One :class:`OpenAIChatClient` per role."""
 
-    api_key: str
+    api_key: str = field(repr=False)
     role_models: dict[str, str]
     provider: str = "openai"
     default_model: str = "gpt-4o-mini"
