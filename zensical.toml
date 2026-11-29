@@ -1,6 +1,6 @@
 [project]
 site_name = "limen-agents"
-site_description = "The AI module of Limen: LLM providers with a budget, faithfulness checks, one MCP server and an A2A agent"
+site_description = "The AI module of Limen: LLM providers with a budget, faithfulness checks, the chat agents, one MCP server and an A2A agent"
 site_url = "https://agentengineering.it/limen-agents/"
 repo_url = "https://github.com/agent-engineering-studio/limen-agents"
 repo_name = "agent-engineering-studio/limen-agents"
@@ -13,6 +13,8 @@ nav = [
     { "LLM providers" = "api/llm.md" },
     { "The spending cap" = "api/budget.md" },
     { "Faithfulness checks" = "api/checks.md" },
+    { "Chat agents" = "api/chat.md" },
+    { "KG grounding" = "api/grounding.md" },
     { "The MCP server" = "api/mcp_server.md" },
     { "The A2A agent" = "api/a2a.md" },
   ] },

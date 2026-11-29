@@ -1148,7 +1148,7 @@ wheels = [
 
 [[package]]
 name = "limen-agents"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
@@ -1159,6 +1159,10 @@ dependencies = [
 a2a = [
     { name = "a2a-sdk", extra = ["http-server"] },
     { name = "uvicorn" },
+]
+chat = [
+    { name = "limen-core", extra = ["idrogeo"] },
+    { name = "structlog" },
 ]
 mcp = [
     { name = "limen-core", extra = ["evidence"] },
@@ -1171,7 +1175,7 @@ providers = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "limen-agents", extra = ["a2a", "mcp", "providers"] },
+    { name = "limen-agents", extra = ["a2a", "chat", "mcp", "providers"] },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -1189,17 +1193,19 @@ requires-dist = [
     { name = "a2a-sdk", extras = ["http-server"], marker = "extra == 'a2a'", specifier = ">=1.3" },
     { name = "anthropic", marker = "extra == 'providers'", specifier = ">=0.105" },
     { name = "httpx", specifier = ">=0.27" },
-    { name = "limen-core", specifier = "~=0.8.0" },
-    { name = "limen-core", extras = ["evidence"], marker = "extra == 'mcp'", specifier = "~=0.8.0" },
+    { name = "limen-core", specifier = "~=0.9.0" },
+    { name = "limen-core", extras = ["evidence"], marker = "extra == 'mcp'", specifier = "~=0.9.0" },
+    { name = "limen-core", extras = ["idrogeo"], marker = "extra == 'chat'", specifier = "~=0.9.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3" },
     { name = "openai", marker = "extra == 'providers'", specifier = ">=1.55" },
+    { name = "structlog", marker = "extra == 'chat'", specifier = ">=24" },
     { name = "uvicorn", marker = "extra == 'a2a'", specifier = ">=0.30" },
 ]
-provides-extras = ["providers", "mcp", "a2a"]
+provides-extras = ["providers", "mcp", "chat", "a2a"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "limen-agents", extras = ["providers", "mcp", "a2a"] },
+    { name = "limen-agents", extras = ["providers", "mcp", "a2a", "chat"] },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=0.24" },
@@ -1214,7 +1220,7 @@ docs = [
 
 [[package]]
 name = "limen-core"
-version = "0.8.0"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fwi-chain" },
@@ -1222,9 +1228,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "rainfall-thresholds" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/79/5f/4df66869ab1f984865d933315d5ef64bf507fc9b3e922fc56456c97e12ed/limen_core-0.8.0.tar.gz", hash = "sha256:f8b91a02db1d1c583515dc2578dab97c4c64e64f46e3a8232bbb712c49fc1694", size = 104032, upload-time = "2026-11-29T18:36:09.215Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6a/bd/3b0fb34d03863b9cf997eecd193f19db53c12dba63c0944b49e927967e6d/limen_core-0.9.0.tar.gz", hash = "sha256:68ef6b3a93f91cf21975eb894f60d0fba63cf75d20776bb6dc9085552b722b46", size = 108090, upload-time = "2026-11-29T21:15:56.787Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/75/51f4e28033115148cc3e957f7c8581e13a713c1ffd6a81d77b6165073e86/limen_core-0.8.0-py3-none-any.whl", hash = "sha256:8b90791751673fff2c0d8633f707eee8d2dc7aeb3d64eb6500bb5a382e2ac638", size = 116792, upload-time = "2026-11-29T18:36:07.678Z" },
+    { url = "https://files.pythonhosted.org/packages/74/d1/ecb1a40bb5bd6e973e2c8ef04fa4b4611f2e33136c42ee206c88e6a9994b/limen_core-0.9.0-py3-none-any.whl", hash = "sha256:15aa6b0a3f4a6eab3590ffc42e3f9e6dea27076801478f182cc1263d57c06045", size = 121777, upload-time = "2026-11-29T21:15:55.279Z" },
 ]
 
 [package.optional-dependencies]
@@ -1237,6 +1243,9 @@ evidence = [
     { name = "glofas-ewds" },
     { name = "httpx" },
     { name = "ingv-shakemap" },
+    { name = "ispra-idrogeo" },
+]
+idrogeo = [
     { name = "ispra-idrogeo" },
 ]
 
@@ -2552,6 +2561,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/48/bb/3d8757f21e9a53d9035c9eb039a777047139a16bfdbedfc7a58241c3d914/starlette-1.10.0.tar.gz", hash = "sha256:b8399098d4c1e3522734f7235dc79b1fc967f96cf139c81e0fa30479e0685f9b", size = 2734356, upload-time = "2026-10-24T15:04:12.342Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/2e/947cfe02def9371c07cd5bf5b6b61c829e9aecb9904db02a66cfafbc1eec/starlette-1.10.0-py3-none-any.whl", hash = "sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4", size = 80571, upload-time = "2026-10-24T15:04:10.371Z" },
+]
+
+[[package]]
+name = "structlog"
+version = "26.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/89/b4a0bcfdf4f71a3dea31379f095929613d7e4528a0996bca6aa964cd0dca/structlog-26.1.0.tar.gz", hash = "sha256:f63a716cbd1b1291cf7661de7794b455acfa4c43c5bcf1630e6ad5ddc1adb3b7", size = 1459881, upload-time = "2026-06-06T07:33:39.348Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/18/489c97b834dfff9cf2fc2507cede4bcd4b11e67f84bc462acd1992496f86/structlog-26.1.0-py3-none-any.whl", hash = "sha256:e081a26d6c373e6d201eca24eede26d8ffab07f88f477822e679183428d3d91e", size = 73764, upload-time = "2026-06-06T07:33:38.046Z" },
 ]
 
 [[package]]
