@@ -8,6 +8,8 @@
 
 ::: limen_agents.chat.risk_analyst
 
+::: limen_agents.evidence_tools
+
 ::: limen_agents.chat.translator
 
 ::: limen_agents.chat.data_quality
