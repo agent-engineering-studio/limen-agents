@@ -1231,7 +1231,7 @@ docs = [
 
 [[package]]
 name = "limen-core"
-version = "0.10.0"
+version = "0.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fwi-chain" },
@@ -1239,9 +1239,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "rainfall-thresholds" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ed/5b/eb31abf2f1b76d1381a450a77cf150f8f949ab3c7d6093464874a945ba85/limen_core-0.10.0.tar.gz", hash = "sha256:09ed5f49472040c4d6d817901d1ed1e5e4cebff6d00f08da1ee138a2ccc37370", size = 113670, upload-time = "2026-11-29T22:26:23.281Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0a/af/67f5c5c0d6f77dc746a81577279b99595d42276b53c6f06cf371e8880191/limen_core-0.11.0.tar.gz", hash = "sha256:d1db98877b35beda8e07fa26089bbb16dea9050b96d41ba23e5b57dcdd8fecd3", size = 114686, upload-time = "2026-11-30T13:31:52.157Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cf/ad/eb873a71fe646445909cc5310a29d3e421e2358ab56f7b080fdfb0f0e5cf/limen_core-0.10.0-py3-none-any.whl", hash = "sha256:41d09a6b5b52ccd1fa1ca995e59702c5e29d52a2fd2c228c84cd634a93d56ae4", size = 127329, upload-time = "2026-11-29T22:26:22.205Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/64/b3de1b0ad877a0fd59205725a8e633410e8ff53521bd33b9bddde470dbee/limen_core-0.11.0-py3-none-any.whl", hash = "sha256:2718c2cde5aca26be0385a7f383023264327ebd758cc868002defa0859eba24b", size = 128348, upload-time = "2026-11-30T13:31:50.765Z" },
 ]
 
 [package.optional-dependencies]
