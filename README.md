@@ -30,11 +30,45 @@ The project is split by job:
 
 `limen_agents.chat` holds the agents that put the deterministic engine's output into words. None of them is authoritative: they reformulate, never change a score, and each has a deterministic fallback. Their Italian prompts ship in the package (`limen_agents.chat.prompts`); a hazard gets a narrative by dropping `briefing.<hazard>.it.md` and `risk_analyst.<hazard>.it.md` there (`has_narrative`, `prompt_file`).
 
-- `RiskAnalystAgent(client).analyse(assessment, evidence=())`: a `RiskAnalysis` JSON, with one repair retry and a neutral fallback; `ungrounded_numbers` lists the numbers of its anomalies that are neither in the summary nor in the `limen_core.evidence` it was given.
+- `RiskAnalystAgent(client).analyse(assessment, evidence=())`: a `RiskAnalysis` JSON (or, with `use_tools=True`, one whose readings the model chose: below), with one repair retry and a neutral fallback; `ungrounded_numbers` lists the numbers of its anomalies that are neither in the summary nor in the `limen_core.evidence` it was given.
 - `BriefingAgent(client, grounding=None, region_code=region_code).brief(assessment, analysis)`: the Italian story, 220 to 400 words, or `deterministic_briefing` when the model fails. Its rain numbers are checked against the rain event (`limen_core.rain_grounding`) and, for landslides, its IFFI numbers against the reliability of the inventory in the region (`limen_core.iffi`, `limen_core.idrogeo_grounding`): a number not found becomes a warning, the text is not changed.
 - `StoryTranslator(client).translate(text, anomalies)`: the English version, accepted only with exactly the same numbers.
 - `rephrase_data_quality(client, lines)`: the nightly data-quality lines as a paragraph, dropped if it adds a number.
 - `FaithfulnessReviewer` and `EventExtractor`: a second model judging a story against its data, and the events the press headlines tell, both on Anthropic Message Batches (they also need `providers`).
+
+### The analyst that chooses its readings
+
+Off by default. With `use_tools=True` and a client that can call tools (Anthropic, OpenAI, Azure OpenAI, Claude on Foundry), the analyst lets the model read the open-data sources around the top cells itself, then answers with the same `RiskAnalysis`:
+
+```python
+from limen_core.evidence import Cell, gather, plan
+from limen_agents.chat import RiskAnalystAgent
+from limen_agents.llm import ToolLoopLimits
+
+analyst = RiskAnalystAgent(
+    factory.create("RiskAnalyst"),
+    use_tools=True,  # default False: the analysis of 0.5.0, call for call
+    tool_limits=ToolLoopLimits(max_rounds=3, max_tool_calls=8, total_timeout_s=120),
+)
+cells = [Cell(c.cell_id, *centroids[c.cell_id]) for c in assessment.top_cells]
+
+
+async def phase_one():  # read only if the tool path does not answer
+    return await gather(plan("landslide", cells, at=assessment.valuation_time, bbox=bbox))
+
+
+run = await analyst.analyse_traced(
+    assessment, phase_one, cells=cells, at=assessment.valuation_time, bbox=bbox
+)
+print(run.path, run.analysis, run.ungrounded, run.fallback_reason)
+```
+
+- **The tools** are the readings of `limen_core.evidence` (`limen_agents.evidence_tools`), read-only, with the MCP tools' checks (degrees in range, radii up to 50 km, an `EMSR` code), and no point farther than 50 km from the cells. Each hazard has its own (`DEFAULT_TOOLS`; `tools=` changes them).
+- **The loop** (`run_tool_loop`) is bounded: rounds, calls, a timeout per call and one in all, and the budget is checked before every model call. Tool answers go back as data, not instructions, with their attribution; a tool error goes back to the model.
+- **The fallback.** A provider without tools (llama.cpp, Ollama, the stub), no centroids, a failed or slow loop, or an answer that is not valid JSON: the analyst takes the evidence path, with the evidence given and what the tools read. `run.fallback_reason` says why.
+- **The numbers** of the anomalies are checked against the summary and the evidence really read (`run.ungrounded`).
+
+`ToolChatClient` and `run_tool_loop` are in `limen_agents.llm` for any other agent.
 
 They take a `ChatClient` from `limen_agents.llm` and log with structlog; the event names (`llm.fallback`, `briefing.length`, `traduzione.numeri_diversi`, …) are the ones Limen's dashboards read.
 

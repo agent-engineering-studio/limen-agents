@@ -211,6 +211,7 @@ def test_the_prompts_ship_with_the_package() -> None:
         "risk_analyst.it.md",
         "risk_analyst.flood.it.md",
         "risk_analyst.wildfire.it.md",
+        "risk_analyst.strumenti.it.md",
         "conferma_eventi.it.md",
         "estrattore_eventi.it.md",
         "fedelta.it.md",

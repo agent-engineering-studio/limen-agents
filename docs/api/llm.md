@@ -4,6 +4,8 @@
 
 ::: limen_agents.llm.base
 
+::: limen_agents.llm.tool_loop
+
 ::: limen_agents.llm.anthropic
 
 ::: limen_agents.llm.openai

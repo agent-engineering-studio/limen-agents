@@ -12,24 +12,40 @@ Behaviour:
 5. On a second failure, log and return a **neutral fallback**
    (low-confidence analysis on the hazard's background driver, 24h window)
    so the workflow keeps running.
+
+**The tool path** (``use_tools=True``, off by default). When the client is a
+:class:`~limen_agents.llm.base.ToolChatClient` (Anthropic, OpenAI, Azure) and
+the cells' centroids are given, the model chooses the readings itself: the
+tools of :mod:`limen_agents.evidence_tools` around the top cells, in a loop
+bounded by :class:`~limen_agents.llm.tool_loop.ToolLoopLimits`. Its answer is
+the same :class:`RiskAnalysis`. If the client cannot call tools, or the loop
+fails, times out or ends without a valid JSON, the analyst takes the path
+above with the evidence it was given (or the one its ``evidence`` callable
+gathers) plus what the tools read. :meth:`RiskAnalystAgent.analyse_traced`
+says which path ran, what was read and which numbers are not grounded.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from contextlib import AsyncExitStack
+from dataclasses import dataclass, field
+from datetime import datetime
 from functools import cache
 from typing import Literal
 
 import structlog
-from limen_core.evidence import Evidence, render
+from limen_core.evidence import BBox, Cell, Clients, Evidence, render
 from limen_core.models.context import AggregateAssessment, CellRiskRecord
 from limen_core.models.hazard import DEFAULT_HAZARD, HazardType
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from limen_agents.chat.registry import prompt_file, read_prompt
 from limen_agents.checks import allowed_numbers_from_text, evaluate_briefing
-from limen_agents.llm.base import ChatClient, ChatMessage
+from limen_agents.evidence_tools import DEFAULT_TOOLS, MAX_DISTANCE_KM, EvidenceToolbox
+from limen_agents.llm.base import ChatClient, ChatMessage, ToolChatClient
+from limen_agents.llm.tool_loop import ToolLoopError, ToolLoopLimits, run_tool_loop
 
 log = structlog.get_logger(__name__)
 
@@ -141,17 +157,232 @@ def ungrounded_numbers(
     return list(result.unknown_numbers)
 
 
+#: The prompt the tool path adds to the hazard's own (a separate file).
+TOOLS_PROMPT = "risk_analyst.strumenti.it.md"
+
+#: The evidence an analyst is given: read already, or read only if needed.
+EvidenceSource = Sequence[Evidence] | Callable[[], Awaitable[Sequence[Evidence]]]
+
+
+@dataclass(frozen=True)
+class AnalystRun:
+    """One analysis and how it was made.
+
+    ``path`` is ``"evidence"`` (the evidence given) or ``"tools"`` (the model
+    chose its readings). ``evidence`` is what the analysis may quote: the one
+    given plus what the tools read. ``fallback_reason`` says why the tool path,
+    when asked, did not give the answer. ``ungrounded`` are the numbers of the
+    anomalies found neither in the summary nor in ``evidence``.
+    """
+
+    analysis: RiskAnalysis
+    path: Literal["evidence", "tools"]
+    evidence: tuple[Evidence, ...] = ()
+    tool_calls: int = 0
+    tool_errors: int = 0
+    fallback_reason: str | None = None
+    ungrounded: tuple[str, ...] = field(default=())
+
+
+def tool_message(
+    assessment: AggregateAssessment,
+    evidence: Sequence[Evidence],
+    cells: Sequence[Cell],
+    at: datetime,
+    bbox: BBox | None,
+) -> str:
+    """The analyst's message on the tool path: the usual one, the centroids and the time."""
+    lines = [analyst_message(assessment, evidence), "", "Top cells (centroid, degrees WGS84):"]
+    lines += [f"  - cell={c.id} lon={c.lon:.5f} lat={c.lat:.5f}" for c in cells]
+    if bbox is not None:
+        west, south, east, north = bbox
+        lines.append(
+            f"Area box: west={west:.4f} south={south:.4f} east={east:.4f} north={north:.4f}"
+        )
+    lines.append(f"Valuation time: {at.isoformat()}")
+    return "\n".join(lines)
+
+
 class RiskAnalystAgent:
-    """ChatAgent producing a validated :class:`RiskAnalysis`."""
+    """ChatAgent producing a validated :class:`RiskAnalysis`.
+
+    ``use_tools`` (default off) lets a client that can call tools choose its
+    readings; the other arguments shape that path only:
+
+    * ``tool_limits``: rounds, calls and timeouts of the loop;
+    * ``tools``: the tool names per hazard (default :data:`DEFAULT_TOOLS`);
+    * ``clients``: builds the library clients the tools share (default
+      limen-core's), opened for one analysis and closed after it;
+    * ``max_cells``: how many top cells the message lists;
+    * ``max_distance_km``: how far from those cells a point may be read;
+    * ``max_tokens``: the cap of each model call (default the client's).
+    """
 
     role_name = "RiskAnalyst"
 
-    def __init__(self, client: ChatClient) -> None:
+    def __init__(
+        self,
+        client: ChatClient,
+        *,
+        use_tools: bool = False,
+        tool_limits: ToolLoopLimits | None = None,
+        tools: Mapping[str, Sequence[str]] | None = None,
+        clients: Callable[[], Clients] | None = None,
+        max_cells: int = 3,
+        max_distance_km: float = MAX_DISTANCE_KM,
+        max_tokens: int | None = None,
+    ) -> None:
         self._client = client
+        self._use_tools = use_tools
+        self._limits = tool_limits or ToolLoopLimits()
+        self._tools = dict(DEFAULT_TOOLS if tools is None else tools)
+        self._clients = clients or Clients
+        self._max_cells = max_cells
+        self._max_distance_km = max_distance_km
+        self._max_tokens = max_tokens
+
+    @property
+    def tools_available(self) -> bool:
+        """True when the tool path is on and the client can call tools."""
+        return self._use_tools and isinstance(self._client, ToolChatClient)
 
     async def analyse(
+        self,
+        assessment: AggregateAssessment,
+        evidence: EvidenceSource = (),
+        *,
+        cells: Sequence[Cell] = (),
+        at: datetime | None = None,
+        bbox: BBox | None = None,
+    ) -> RiskAnalysis:
+        """The analysis; with ``use_tools`` off, exactly the path of 0.5.0.
+
+        ``cells`` (the top cells with their centroids), ``at`` and ``bbox``
+        serve the tool path only.
+        """
+        if not self._use_tools and not callable(evidence):
+            return await self._with_evidence(assessment, evidence)
+        run = await self.analyse_traced(assessment, evidence, cells=cells, at=at, bbox=bbox)
+        return run.analysis
+
+    async def analyse_traced(
+        self,
+        assessment: AggregateAssessment,
+        evidence: EvidenceSource = (),
+        *,
+        cells: Sequence[Cell] = (),
+        at: datetime | None = None,
+        bbox: BBox | None = None,
+    ) -> AnalystRun:
+        """The analysis with its path, the evidence it may quote and its ungrounded numbers."""
+        given: Sequence[Evidence] = () if callable(evidence) else evidence
+        reason: str | None = None
+        read: tuple[Evidence, ...] = ()
+        calls = errors = 0
+        if self._use_tools:
+            reason = self._why_not_tools(assessment, cells, bbox)
+            if reason is None:
+                outcome = await self._with_tools(
+                    assessment, given, cells, at or assessment.valuation_time, bbox
+                )
+                if isinstance(outcome, AnalystRun):
+                    return outcome
+                reason, read, calls, errors = outcome
+            log.warning("risk_analyst.tools_fallback", reason=reason, read=len(read))
+        if callable(evidence):
+            given = await evidence()
+        used = (*given, *read)
+        analysis = await self._with_evidence(assessment, used)
+        return AnalystRun(
+            analysis,
+            "evidence",
+            used,
+            calls,
+            errors,
+            reason,
+            tuple(ungrounded_numbers(analysis, assessment, used)),
+        )
+
+    def _why_not_tools(
+        self, assessment: AggregateAssessment, cells: Sequence[Cell], bbox: BBox | None
+    ) -> str | None:
+        if not isinstance(self._client, ToolChatClient):
+            return "the client cannot call tools"
+        if not self._tools.get(assessment.hazard_type.value):
+            return f"no tools for {assessment.hazard_type.value}"
+        if not cells and bbox is None:
+            return "no cell centroids and no box"
+        return None
+
+    async def _with_tools(
+        self,
+        assessment: AggregateAssessment,
+        given: Sequence[Evidence],
+        cells: Sequence[Cell],
+        at: datetime,
+        bbox: BBox | None,
+    ) -> AnalystRun | tuple[str, tuple[Evidence, ...], int, int]:
+        """The tool path: an :class:`AnalystRun`, or why it failed and what it read."""
+        assert isinstance(self._client, ToolChatClient)
+        hazard = assessment.hazard_type
+        top = list(cells[: self._max_cells])
+        messages: list[ChatMessage] = [
+            ChatMessage(
+                role="system",
+                content=_load_system_prompt(hazard) + "\n\n" + read_prompt(TOOLS_PROMPT),
+            ),
+            ChatMessage(role="user", content=tool_message(assessment, given, top, at, bbox)),
+        ]
+        async with AsyncExitStack() as stack:
+            opened = await stack.enter_async_context(self._clients())
+            box = EvidenceToolbox(
+                opened,
+                at,
+                tuple(self._tools[hazard.value]),
+                tuple(cells),
+                self._max_distance_km,
+            )
+            try:
+                result = await run_tool_loop(
+                    self._client,
+                    messages,
+                    box.tools(),
+                    limits=self._limits,
+                    max_tokens=self._max_tokens,
+                    response_format="json_object",
+                )
+            except ToolLoopError as exc:
+                errors = sum(e.error is not None for e in exc.executions)
+                return f"tool loop: {exc.reason}", tuple(box.read), len(exc.executions), errors
+        read = tuple(box.read)
+        calls = len(result.executions)
+        errors = sum(e.error is not None for e in result.executions)
+        try:
+            analysis = RiskAnalysis.model_validate_json(result.text)
+        except (ValidationError, json.JSONDecodeError) as exc:
+            return f"invalid JSON after the tools: {str(exc)[:200]}", read, calls, errors
+        used = (*given, *read)
+        log.info(
+            "risk_analyst.tools_done",
+            rounds=result.rounds,
+            calls=calls,
+            errors=errors,
+            readings=[e.reading for e in read],
+        )
+        return AnalystRun(
+            analysis,
+            "tools",
+            used,
+            calls,
+            errors,
+            None,
+            tuple(ungrounded_numbers(analysis, assessment, used)),
+        )
+
+    async def _with_evidence(
         self, assessment: AggregateAssessment, evidence: Sequence[Evidence] = ()
     ) -> RiskAnalysis:
+        """The path of 0.5.0: the summary and the evidence given, one repair, a fallback."""
         hazard = assessment.hazard_type
         user_msg = analyst_message(assessment, evidence)
         messages: list[ChatMessage] = [
@@ -191,8 +422,12 @@ class RiskAnalystAgent:
 
 
 __all__ = [
+    "TOOLS_PROMPT",
+    "AnalystRun",
+    "EvidenceSource",
     "RiskAnalysis",
     "RiskAnalystAgent",
     "analyst_message",
+    "tool_message",
     "ungrounded_numbers",
 ]

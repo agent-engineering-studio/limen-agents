@@ -26,11 +26,12 @@ from limen_agents.chat.data_quality import rephrase_data_quality
 from limen_agents.chat.event_extractor import EventExtractor, ExtractedEvent, Headline
 from limen_agents.chat.faithfulness import FaithfulnessReviewer, Review, Verdict
 from limen_agents.chat.registry import PROMPT_PACKAGE, has_narrative, prompt_file
-from limen_agents.chat.risk_analyst import RiskAnalysis, RiskAnalystAgent
+from limen_agents.chat.risk_analyst import AnalystRun, RiskAnalysis, RiskAnalystAgent
 from limen_agents.chat.translator import StoryTranslator, Translation
 
 __all__ = [
     "PROMPT_PACKAGE",
+    "AnalystRun",
     "BriefingAgent",
     "EventExtractor",
     "ExtractedEvent",

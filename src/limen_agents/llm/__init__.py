@@ -4,9 +4,26 @@
 the provider from a :class:`LlmConfig` (Anthropic, OpenAI, Microsoft Foundry,
 Ollama or llama.cpp) and :func:`resolve` builds it, with the application's
 factories when it gives them. A :class:`~limen_agents.llm.budget.Budget` caps the paid ones.
+
+:class:`ToolChatClient` is the optional part for the providers that call tools
+(Anthropic, OpenAI, Azure OpenAI, Claude on Foundry); :func:`run_tool_loop`
+lets such a client call read-only tools within :class:`ToolLoopLimits`.
 """
 
-from limen_agents.llm.base import ChatClient, ChatMessage, LlmClientFactory, LlmFactoryError, Role
+from limen_agents.llm.base import (
+    ChatClient,
+    ChatMessage,
+    LlmClientFactory,
+    LlmFactoryError,
+    Role,
+    ToolCall,
+    ToolChatClient,
+    ToolMessage,
+    ToolResult,
+    ToolResults,
+    ToolSpec,
+    ToolTurn,
+)
 from limen_agents.llm.budget import (
     NO_BUDGET,
     Budget,
@@ -23,7 +40,16 @@ from limen_agents.llm.resolver import (
     choose,
     resolve,
 )
-from limen_agents.llm.stub import StubChatClient, StubLlmClientFactory
+from limen_agents.llm.stub import StubChatClient, StubLlmClientFactory, StubToolChatClient
+from limen_agents.llm.tool_loop import (
+    LoopTool,
+    ToolExecution,
+    ToolLoopError,
+    ToolLoopLimits,
+    ToolLoopResult,
+    ToolReply,
+    run_tool_loop,
+)
 
 __all__ = [
     "NO_BUDGET",
@@ -34,6 +60,7 @@ __all__ = [
     "LlmClientFactory",
     "LlmConfig",
     "LlmFactoryError",
+    "LoopTool",
     "MissingCredentialsError",
     "MonthlyBudget",
     "NoBudget",
@@ -42,7 +69,21 @@ __all__ = [
     "SpendStore",
     "StubChatClient",
     "StubLlmClientFactory",
+    "StubToolChatClient",
+    "ToolCall",
+    "ToolChatClient",
+    "ToolExecution",
+    "ToolLoopError",
+    "ToolLoopLimits",
+    "ToolLoopResult",
+    "ToolMessage",
+    "ToolReply",
+    "ToolResult",
+    "ToolResults",
+    "ToolSpec",
+    "ToolTurn",
     "build",
     "choose",
     "resolve",
+    "run_tool_loop",
 ]

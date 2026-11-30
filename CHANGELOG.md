@@ -6,6 +6,62 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
+The analyst may choose its readings (Limen #781, phase 2). Off by default:
+with `use_tools=False` the analysis is the one of 0.5.0, call for call.
+
+### Added
+
+- Tool calling where the provider has it, as a separate optional protocol:
+  `ToolChatClient.chat_with_tools(messages, tools, *, max_tokens=None,
+  tool_choice="auto"|"none", response_format=...) -> ToolTurn`, with the
+  types `ToolSpec`, `ToolCall`, `ToolTurn`, `ToolResult`, `ToolResults` and
+  `ToolMessage` (`limen_agents.llm.base`). `AnthropicChatClient` implements
+  it with Messages `tool_use`/`tool_result` (Claude's turn, thinking blocks
+  included, goes back unchanged; Claude on Foundry too), `OpenAIChatClient`
+  with chat completions `tools`/`tool_calls` (Azure OpenAI on Foundry too).
+  Both check the budget before the call and record the tokens after it, as
+  `chat` does. llama.cpp, Ollama and `StubChatClient` do not implement it;
+  `StubToolChatClient` does, for tests.
+- `limen_agents.llm.tool_loop.run_tool_loop`: a bounded loop over read-only
+  tools (`LoopTool`, `ToolReply`). `ToolLoopLimits` defaults: 3 rounds that
+  may call tools plus one final call without them, 8 tool calls in all,
+  20 s per call, 120 s in all, 4000 characters per answer. Each answer goes
+  back in a `<tool_result>` block that says it is data, not instructions,
+  with its source and attribution; a failing, slow, unknown or badly called
+  tool is a tool error for the model, never a crash. A failed model call,
+  the budget, the total timeout, a cut answer or tools asked in the last
+  round raise `ToolLoopError` with the calls already run. A tool that is not
+  `read_only` is refused. Error texts are cut and stripped of anything that
+  looks like a key (`redact`).
+- `limen_agents.evidence_tools`: the twelve readings of
+  `limen_core.evidence` as tools (`READING_TOOLS`, `EvidenceToolbox`,
+  `evidence_tools`), each with a JSON Schema and the MCP tools' checks:
+  degrees in range, radii up to 50 km (`MAX_RADIUS_KM`), `landslides_near`
+  up to 5 km, `window_days` 60 to 730, an `EMSR` code, boxes up to 5 degrees
+  a side, unknown arguments refused. A point more than 50 km from the cells
+  is refused (`max_distance_km`). Each call runs `read_one` and keeps the
+  `Evidence` it read. `DEFAULT_TOOLS` gives the tools of each hazard.
+- `RiskAnalystAgent(client, *, use_tools=False, tool_limits=None,
+  tools=None, clients=None, max_cells=3, max_distance_km=50,
+  max_tokens=None)`. With `use_tools` and a `ToolChatClient`, `analyse(...,
+  cells=..., at=..., bbox=...)` lets the model read around the top cells,
+  then gives the same `RiskAnalysis`. Without a tool client, without cells
+  or box, or when the loop fails, times out or ends without valid JSON, it
+  takes the 0.5.0 path with the evidence given plus what the tools read.
+  `evidence` may also be a coroutine function, called only on that path.
+  `analyse_traced` returns an `AnalystRun`: the analysis, the path, the
+  evidence it may quote, the calls, the reason of a fallback, and the
+  `ungrounded_numbers` against what was really read.
+- The prompt `risk_analyst.strumenti.it.md`, appended to the hazard's prompt
+  on the tool path only. The other prompts are unchanged, byte for byte.
+
+### Changed
+
+- `limen-core>=0.10,<0.12` (the dependency and the `mcp` and `chat` extras),
+  so an application may use limen-core 0.11.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added
