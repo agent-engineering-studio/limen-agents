@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-03
+
+### Changed
+
+- `limen-core>=0.15,<0.17` (was `<0.16`), so Limen can take limen-core
+  0.16.0. Nothing read here changed: `evidence` (`gather_report`, `render`,
+  the plans) and the breakdown models only gained optional fields.
+
 ## [0.6.4] - 2026-12-03
 
 ### Added
