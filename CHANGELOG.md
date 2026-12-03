@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-03
+
+### Changed
+
+- Locked `limen-core` 0.11.1 (was 0.11.0), which brings `dpc-radar[facts]`
+  0.8.0 with the `evidence` extra; nothing limen-agents uses changed.
+- `publiccode.yml` gives the current version (it still said 0.5.0).
+
 ## [0.6.0] - 2026-11-30
 
 The analyst may choose its readings (Limen #781, phase 2). Off by default:
