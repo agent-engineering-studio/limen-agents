@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 import structlog
-from limen_core.evidence import Evidence
+from limen_core.evidence import Evidence, Gathered, MissingReading
 from limen_core.idrogeo_grounding import misattributed_numbers
 from limen_core.models.context import AggregateAssessment, CellRiskRecord
 from limen_core.models.hazard import HazardType
@@ -328,6 +328,39 @@ async def test_the_evidence_reaches_the_analyst() -> None:
     assert '{"mm":31.4,"hours":24}' in message
     assert analyst_message(_assessment()) == analyst_message(_assessment(), [])
     assert "<evidence>" not in analyst_message(_assessment())
+
+
+async def test_the_readings_not_read_reach_the_analyst() -> None:
+    # A Gathered (limen-core gather_report) carries the readings that failed:
+    # the model reads them as not read, not as an empty answer.
+    ev = Evidence("dpc_radar", "radar_rain", {"hours": 24}, {"mm": 31.4})
+    miss = MissingReading("river_discharge", "glofas_ewds", "a", "timeout")
+    found = Gathered(evidence=[ev], missing=[miss])
+    client = StubChatClient(default=_VALID_ANALYSIS)
+    await RiskAnalystAgent(client).analyse(_assessment(), found)
+    message = client.calls[0][-1].content
+    assert message == analyst_message(_assessment(), [ev], [miss])
+    assert "glofas_ewds.river_discharge(cell a): NOT READ" in message
+    assert '{"mm":31.4}' in message
+
+
+async def test_a_callable_may_give_a_gathered() -> None:
+    ev = Evidence("dpc_radar", "radar_rain", {"hours": 24}, {"mm": 31.4})
+    miss = MissingReading("model_rain", "icon2i", None, "failed", "HTTP 503")
+
+    async def read() -> Gathered:
+        return Gathered(evidence=[ev], missing=[miss])
+
+    client = StubChatClient(default=_VALID_ANALYSIS)
+    run = await RiskAnalystAgent(client).analyse_traced(_assessment(), read)
+    assert run.evidence == (ev,)
+    assert run.missing == (miss,)
+    assert "icon2i.model_rain(area): NOT READ" in client.calls[0][-1].content
+
+
+def test_a_list_is_read_as_before() -> None:
+    ev = Evidence("dpc_radar", "radar_rain", {"hours": 24}, {"mm": 31.4})
+    assert analyst_message(_assessment(), [ev]) == analyst_message(_assessment(), [ev], [])
 
 
 # ---------------------------------------------------------------------------
