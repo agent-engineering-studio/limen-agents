@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-03
+
+### Changed
+
+- `limen-core>=0.12,<0.14` (was `>=0.10,<0.12`), so Limen can take
+  limen-core 0.13 and with it glofas-ewds 0.6. Since 0.12 the rain check
+  (`limen_core.rain_grounding.check_rain_text`) is the shared checker of
+  limen-common: its `Misquote` gives the number as `said` (was `text`), which
+  the briefing now logs. A date such as «10.10.26» no longer makes the check
+  fail: «10.10» is logged as a number not in the facts. Still a warning,
+  never a change to the text.
+
 ## [0.6.1] - 2026-12-03
 
 ### Changed

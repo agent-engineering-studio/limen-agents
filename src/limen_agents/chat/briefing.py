@@ -378,7 +378,7 @@ def check_rain(text: str, facts: list[dict[str, float]], message: str) -> None:
         log.warning("briefing.pioggia.controllo_fallito", error=str(exc))
         return
     if wrong:
-        log.warning("briefing.pioggia.numeri_non_trovati", numeri=[m.text for m in wrong[:10]])
+        log.warning("briefing.pioggia.numeri_non_trovati", numeri=[m.said for m in wrong[:10]])
 
 
 def _hazard_notes(cell: CellRiskRecord) -> str:
