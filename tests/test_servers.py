@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 from contextlib import nullcontext
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,9 +28,35 @@ class _Fake:
         return None
 
 
+class _Icon2i:
+    """An ICON-2I run that forecasts 1.5 mm in its first hour, nothing after."""
+
+    start = datetime(2026, 12, 3, tzinfo=UTC)
+
+    async def __aenter__(self) -> _Icon2i:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        return None
+
+    def hourly(
+        self, points: list[tuple[float, float]], start: datetime, end: datetime
+    ) -> dict[datetime, list[float | None]]:
+        return {start: [1.5 for _ in points], start + timedelta(hours=1): [0.0 for _ in points]}
+
+
 def _clients() -> Clients:
+    # Every library faked: icon2i and imageserver would download for real.
     return Clients(
-        radar=_Fake, idrogeo=_Fake, ingv=_Fake, http=_Fake, ems=_Fake, egms=_Fake, glofas=_Glofas
+        radar=_Fake,
+        idrogeo=_Fake,
+        ingv=_Fake,
+        http=_Fake,
+        ems=_Fake,
+        egms=_Fake,
+        glofas=_Glofas,
+        icon2i=_Icon2i,
+        imageserver=_Fake,
     )
 
 
@@ -197,6 +223,7 @@ async def test_the_mcp_tools_read_the_libraries() -> None:
         )
         assert [e["reading"] for e in got["evidence"]] == [
             "radar_rain",
+            "model_rain",
             "radar_storms",
             "river_discharge",
             "flood_activations",

@@ -423,14 +423,15 @@ wheels = [
 
 [[package]]
 name = "copernicus-ems"
-version = "0.13.0"
+version = "0.14.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
+    { name = "limen-common", extra = ["http"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/84/e6/f45d222ca6b1d5768cab0e157963e917646983b97fc85d75b4b9f526a9bb/copernicus_ems-0.13.0.tar.gz", hash = "sha256:8a0eb89897b80e101a29b5d3b55add24e1fbf74dace8d11aaa4a50f52fa7489b", size = 117509, upload-time = "2026-11-29T09:13:06.672Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fb/65/a8e98a9f509e2d95b189788452a3f0310ae477d261f5d231856c7f2b6787/copernicus_ems-0.14.0.tar.gz", hash = "sha256:8d7c49e0b326523e8be7277665c1979bf7d7e64d5cb6e00d9f13aff380a66d62", size = 122364, upload-time = "2026-12-03T12:39:14.786Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/94/75/251eacf7084bd7b4ef7834ac435b5e6dcc412bd0fd36a13f4bdc964342a5/copernicus_ems-0.13.0-py3-none-any.whl", hash = "sha256:e95687b2b9636fc0cc351930c5e9ab7e29a98141e16ae47146aacf28a88c504f", size = 120625, upload-time = "2026-11-29T09:13:05.252Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/15/7653719a152880e9f3cc984b858ed1efaa065e390c3756f5a57b8247ee25/copernicus_ems-0.14.0-py3-none-any.whl", hash = "sha256:89e40714f31fdd1c688d1294e4ae92f11e7d02bb3cecf4301f73f28314505db9", size = 125304, upload-time = "2026-12-03T12:39:13.544Z" },
 ]
 
 [package.optional-dependencies]
@@ -637,16 +638,17 @@ wheels = [
 
 [[package]]
 name = "dpc-radar"
-version = "0.8.0"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
+    { name = "limen-common", extra = ["http"] },
     { name = "numpy" },
     { name = "rasterio" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d8/b6/f4b3c69f496595e7a28e0730f52e0f54fc4919b193368f00ea98e21b9ff2/dpc_radar-0.8.0.tar.gz", hash = "sha256:e24847970c2a2e9cc277cb55f7989de43e5d2a20030e77032c8411b01471aad9", size = 2562846, upload-time = "2026-12-01T18:08:48.909Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1a/93/8319541c7a0f4941b9c3fa49a9748d3eb8d3cdfbd7ed06488e45453226ff/dpc_radar-0.9.0.tar.gz", hash = "sha256:15a18fbb4a8b51bc5a2fb1546af92ba6c001d91179e39adda7b1c0435ee0d64e", size = 2565627, upload-time = "2026-12-03T10:38:46.07Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/53/cd057e179c1315ce797577b82fa9be8fa0161a430c07a559b28acb9bf1f4/dpc_radar-0.8.0-py3-none-any.whl", hash = "sha256:2b2609748257436b3089529d7b7b111c21ad032f03aef1868f3bd9219ceb1615", size = 2543596, upload-time = "2026-12-01T18:08:47.355Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/06/f7af9bf9c868c2e894a0ec9f794604ce389942d8fae3f13637b509bff110/dpc_radar-0.9.0-py3-none-any.whl", hash = "sha256:b3ca7f0f5b95bacc7104fd2937ba71934f5551c1b91231abe718d88ee94d2fc2", size = 2546082, upload-time = "2026-12-03T10:38:44.25Z" },
 ]
 
 [package.optional-dependencies]
@@ -696,14 +698,15 @@ tables = [
 
 [[package]]
 name = "firms-client"
-version = "0.12.0"
+version = "0.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
+    { name = "limen-common", extra = ["http"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/ef/b1f4e2cf4e8e3daf7ea25ad044d86c3707673a591787a3f50f597a015d80/firms_client-0.12.0.tar.gz", hash = "sha256:599643c872c542b1d0f475d7ec7a4fe67b9f08659c615cb35204f4bfe4d8613e", size = 120111, upload-time = "2026-11-29T09:40:56.823Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/28/b1/e83ff911683d53effe76a0e1f18eaddaf839a4dff9d0e3c892bb01230d43/firms_client-0.13.0.tar.gz", hash = "sha256:4033e993d4ba97a46daa1b07bfc289602304a2123230d84db6dc9cb31218b5d6", size = 183678, upload-time = "2026-12-03T11:47:26.687Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/63/24/3b8528c2ea4891c6e093053a3d51c9431e75ac7607941b3901d46cfa8397/firms_client-0.12.0-py3-none-any.whl", hash = "sha256:39c8bbc59cccd7b12fcce6f4233a954d4cc14af1df67f6150cd4b580b8e7edde", size = 110186, upload-time = "2026-11-29T09:40:55.328Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/11/17b886676ea838e322428bdfd30570feb8cbbc3ee9dae6058d9814f02f06/firms_client-0.13.0-py3-none-any.whl", hash = "sha256:482f58d84f0796556051dba355a2858b2f89bc17caa157d23a52ac4e98539386", size = 166797, upload-time = "2026-12-03T11:47:25.263Z" },
 ]
 
 [[package]]
@@ -868,6 +871,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/cd/c4/0e5636363151a2a1795e0a77617168b9ca438e1748ec05fc9b5687f93d64/httpx2_jsfetch-1.0.tar.gz", hash = "sha256:70a0e3eabfef7cce5ad9c629f7d01ca05e418f586646f4ddf14782e4c1454c60", size = 6872, upload-time = "2026-08-07T00:13:07.492Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/9b/43/832f631d32e4f1211caa2ba368317739fe71f0b8530e4c9d15dc454bac2a/httpx2_jsfetch-1.0-py3-none-any.whl", hash = "sha256:cb916b707601e69a07721aabc8f3f6659be3a6893bc1ff5c6f9e02241df2da32", size = 6382, upload-time = "2026-08-07T00:13:06.567Z" },
+]
+
+[[package]]
+name = "icon2i"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "limen-common", extra = ["http"] },
+    { name = "numpy" },
+    { name = "rasterio" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5b/ef/372078703b960edf604fcefa8efcdd89f6ce5aa71eacc9fba088d3222a5f/icon2i-0.1.1.tar.gz", hash = "sha256:7eb1b211fef6fa4233047e40419b1da20ffab96cec7e811d590c26b0b58d41bf", size = 24685, upload-time = "2026-12-03T11:09:40.134Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5b/c2/47d5b05ab7513efc96e69358b6e5c15303b5835e4751be59f59c099e48ab/icon2i-0.1.1-py3-none-any.whl", hash = "sha256:70e4631f461ca8a140ba018532f79c9d1b8f7cb9ffb6b04e00757e7db2d2d752", size = 20851, upload-time = "2026-12-03T11:09:38.491Z" },
 ]
 
 [[package]]
@@ -1181,7 +1199,7 @@ wheels = [
 
 [[package]]
 name = "limen-agents"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
@@ -1226,9 +1244,9 @@ requires-dist = [
     { name = "a2a-sdk", extras = ["http-server"], marker = "extra == 'a2a'", specifier = ">=1.3" },
     { name = "anthropic", marker = "extra == 'providers'", specifier = ">=0.105" },
     { name = "httpx", specifier = ">=0.27" },
-    { name = "limen-core", specifier = ">=0.12,<0.14" },
-    { name = "limen-core", extras = ["evidence"], marker = "extra == 'mcp'", specifier = ">=0.12,<0.14" },
-    { name = "limen-core", extras = ["idrogeo"], marker = "extra == 'chat'", specifier = ">=0.12,<0.14" },
+    { name = "limen-core", specifier = ">=0.12,<0.16" },
+    { name = "limen-core", extras = ["evidence"], marker = "extra == 'mcp'", specifier = ">=0.12,<0.16" },
+    { name = "limen-core", extras = ["idrogeo"], marker = "extra == 'chat'", specifier = ">=0.12,<0.16" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3" },
     { name = "openai", marker = "extra == 'providers'", specifier = ">=1.55" },
     { name = "structlog", marker = "extra == 'chat'", specifier = ">=24" },
@@ -1267,17 +1285,18 @@ http = [
 
 [[package]]
 name = "limen-core"
-version = "0.13.0"
+version = "0.15.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fwi-chain" },
+    { name = "limen-common" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "rainfall-thresholds" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/74/7f/db21f4faa86f8c81264ccadd3e49fe278148f5480de5952fa0357b07157a/limen_core-0.13.0.tar.gz", hash = "sha256:23198cbee32cd1ee805280e03aa61bc250b853f7f1cbadffc9176087b92f3cc9", size = 115554, upload-time = "2026-12-03T10:52:10.545Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/53/13/34671d657fda7839fd429c32e77cf07caa3322dadbe40b1143d4f3a7a6cc/limen_core-0.15.0.tar.gz", hash = "sha256:7691a2e00032fe98866d447a22c222a764d7a1573d24ea0bc354e09706c09365", size = 123585, upload-time = "2026-12-03T14:12:11.893Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/81/d4/0ea3dfe3ae3a1db183d9b7a31b825f35ce03da371003c6b2ff8c591d27bf/limen_core-0.13.0-py3-none-any.whl", hash = "sha256:c0f64a1c625ece146d8fc456f409cd002e8a54011e4f067850e08c48744efa23", size = 129204, upload-time = "2026-12-03T10:52:09.282Z" },
+    { url = "https://files.pythonhosted.org/packages/36/70/696465a6cdc768b2aeb7c336c5829998cb0a598892a120fdec9f9e816e8d/limen_core-0.15.0-py3-none-any.whl", hash = "sha256:14a354f00acdc5a835fc7e9f3790bc259cb591591d79b981c6ce7560f589c112", size = 137114, upload-time = "2026-12-03T14:12:10.61Z" },
 ]
 
 [package.optional-dependencies]
@@ -1289,6 +1308,7 @@ evidence = [
     { name = "firms-client" },
     { name = "glofas-ewds" },
     { name = "httpx" },
+    { name = "icon2i" },
     { name = "imageserver-export" },
     { name = "ingv-shakemap" },
     { name = "ispra-idrogeo" },
