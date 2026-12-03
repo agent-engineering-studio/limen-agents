@@ -36,6 +36,7 @@ from limen_agents.chat import (
     RiskAnalysis,
     RiskAnalystAgent,
     StoryTranslator,
+    briefing,
     has_narrative,
     prompt_file,
     rephrase_data_quality,
@@ -518,9 +519,26 @@ def test_the_rain_numbers_of_the_story_are_checked_against_the_event() -> None:
     assert logs[0]["numeri"] == ["99 mm"]
 
 
-def test_a_text_the_check_cannot_read_does_not_stop_the_story() -> None:
+def test_a_date_in_the_text_does_not_stop_the_story() -> None:
+    # Since limen-core 0.12 (the shared checker of limen-common) a date is
+    # read, not refused: «10.10» of «10.10.26» is reported as a number not in
+    # the facts. A warning, never an error; the 145 mm is found.
     with structlog.testing.capture_logs() as logs:
         check_rain("Sono caduti 145 mm il 10.10.26.", [{"cumulated_mm": 145}], "")
+    assert [(e["event"], e.get("numeri")) for e in logs] == [
+        ("briefing.pioggia.numeri_non_trovati", ["10.10"])
+    ]
+
+
+def test_a_text_the_check_cannot_read_does_not_stop_the_story(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unreadable(*_: object, **__: object) -> list[object]:
+        raise ValueError("could not convert string to float")
+
+    monkeypatch.setattr(briefing, "check_rain_text", unreadable)
+    with structlog.testing.capture_logs() as logs:
+        check_rain("Sono caduti 145 mm.", [{"cumulated_mm": 145}], "")
     assert [e["event"] for e in logs] == ["briefing.pioggia.controllo_fallito"]
 
 
