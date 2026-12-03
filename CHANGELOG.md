@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-03
+
+### Changed
+
+- `limen-core` `>=0.12,<0.16` (was `<0.14`), in the base dependencies and in
+  the `mcp` and `chat` extras, so Limen can take limen-core 0.15.0. From 0.14
+  the `evidence` plan for `landslide` and `flood` also asks `model_rain`
+  (ICON-2I, the rain to come) and `land_cover`; `gather`, `render` and the
+  breakdown models read here are unchanged.
+
+### Fixed
+
+- The MCP server test faked every library but icon2i and imageserver-export,
+  so with limen-core 0.14+ it downloaded a real ICON-2I run (about 80 MB).
+  Both are faked now.
+
 ## [0.6.2] - 2026-12-03
 
 ### Changed
