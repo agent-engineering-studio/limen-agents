@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-03
+
+### Added
+
+- The risk analyst says what it did not read. Its evidence may be a
+  `limen_core.evidence.Gathered` (from `gather_report`), or a callable that
+  returns one: the readings that failed are listed in the message as
+  `NOT READ` with why (timeout, failed, not configured, budget spent), so the
+  model does not take a silent source for one that found nothing.
+  `analyst_message`, `tool_message` and `ungrounded_numbers` take `missing`;
+  `AnalystRun.missing` keeps them. A plain list of evidence works as before.
+
+### Changed
+
+- `limen-core>=0.15,<0.16` (was `>=0.12`): `Gathered` and `MissingReading`
+  arrived in 0.15.
+
 ## [0.6.3] - 2026-12-03
 
 ### Changed

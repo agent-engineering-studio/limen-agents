@@ -36,7 +36,7 @@ from functools import cache
 from typing import Literal
 
 import structlog
-from limen_core.evidence import BBox, Cell, Clients, Evidence, render
+from limen_core.evidence import BBox, Cell, Clients, Evidence, Gathered, MissingReading, render
 from limen_core.models.context import AggregateAssessment, CellRiskRecord
 from limen_core.models.hazard import DEFAULT_HAZARD, HazardType
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -130,16 +130,28 @@ def _neutral_fallback(reason: str, hazard: HazardType = DEFAULT_HAZARD) -> RiskA
     )
 
 
-def analyst_message(assessment: AggregateAssessment, evidence: Sequence[Evidence] = ()) -> str:
-    """The message the analyst receives: the summary and, if any, the evidence."""
+def analyst_message(
+    assessment: AggregateAssessment,
+    evidence: Sequence[Evidence] = (),
+    missing: Sequence[MissingReading] = (),
+) -> str:
+    """The message the analyst receives: the summary and, if any, the evidence.
+
+    The readings in ``missing`` were asked and not answered: they are listed
+    as not read, so the model does not take a silent source for one that
+    found nothing.
+    """
     text = _summarise_for_prompt(assessment)
-    if block := render(evidence):
+    if block := render(evidence, missing):
         text += "\n\n" + block
     return text
 
 
 def ungrounded_numbers(
-    analysis: RiskAnalysis, assessment: AggregateAssessment, evidence: Sequence[Evidence] = ()
+    analysis: RiskAnalysis,
+    assessment: AggregateAssessment,
+    evidence: Sequence[Evidence] = (),
+    missing: Sequence[MissingReading] = (),
 ) -> list[str]:
     """The numbers of the anomalies that are not in the message received.
 
@@ -150,7 +162,7 @@ def ungrounded_numbers(
     text = " ".join(analysis.anomalies)
     result = evaluate_briefing(
         text,
-        allowed_numbers=allowed_numbers_from_text(analyst_message(assessment, evidence)),
+        allowed_numbers=allowed_numbers_from_text(analyst_message(assessment, evidence, missing)),
         min_words=0,
         max_words=10**9,
     )
@@ -160,8 +172,20 @@ def ungrounded_numbers(
 #: The prompt the tool path adds to the hazard's own (a separate file).
 TOOLS_PROMPT = "risk_analyst.strumenti.it.md"
 
-#: The evidence an analyst is given: read already, or read only if needed.
-EvidenceSource = Sequence[Evidence] | Callable[[], Awaitable[Sequence[Evidence]]]
+#: The evidence an analyst is given: read already, or read only if needed. A
+#: :class:`~limen_core.evidence.Gathered` also carries the readings that failed.
+EvidenceSource = (
+    Sequence[Evidence] | Gathered | Callable[[], Awaitable[Sequence[Evidence] | Gathered]]
+)
+
+
+def _split(
+    found: Sequence[Evidence] | Gathered,
+) -> tuple[tuple[Evidence, ...], tuple[MissingReading, ...]]:
+    """The evidence and the readings that failed, from a list or a ``Gathered``."""
+    if isinstance(found, Gathered):
+        return tuple(found.evidence), tuple(found.missing)
+    return tuple(found), ()
 
 
 @dataclass(frozen=True)
@@ -182,6 +206,8 @@ class AnalystRun:
     tool_errors: int = 0
     fallback_reason: str | None = None
     ungrounded: tuple[str, ...] = field(default=())
+    #: The readings asked and not answered, shown to the model as not read.
+    missing: tuple[MissingReading, ...] = field(default=())
 
 
 def tool_message(
@@ -190,9 +216,14 @@ def tool_message(
     cells: Sequence[Cell],
     at: datetime,
     bbox: BBox | None,
+    missing: Sequence[MissingReading] = (),
 ) -> str:
     """The analyst's message on the tool path: the usual one, the centroids and the time."""
-    lines = [analyst_message(assessment, evidence), "", "Top cells (centroid, degrees WGS84):"]
+    lines = [
+        analyst_message(assessment, evidence, missing),
+        "",
+        "Top cells (centroid, degrees WGS84):",
+    ]
     lines += [f"  - cell={c.id} lon={c.lon:.5f} lat={c.lat:.5f}" for c in cells]
     if bbox is not None:
         west, south, east, north = bbox
@@ -261,7 +292,7 @@ class RiskAnalystAgent:
         serve the tool path only.
         """
         if not self._use_tools and not callable(evidence):
-            return await self._with_evidence(assessment, evidence)
+            return await self._with_evidence(assessment, *_split(evidence))
         run = await self.analyse_traced(assessment, evidence, cells=cells, at=at, bbox=bbox)
         return run.analysis
 
@@ -275,7 +306,10 @@ class RiskAnalystAgent:
         bbox: BBox | None = None,
     ) -> AnalystRun:
         """The analysis with its path, the evidence it may quote and its ungrounded numbers."""
-        given: Sequence[Evidence] = () if callable(evidence) else evidence
+        given: tuple[Evidence, ...] = ()
+        missing: tuple[MissingReading, ...] = ()
+        if not callable(evidence):
+            given, missing = _split(evidence)
         reason: str | None = None
         read: tuple[Evidence, ...] = ()
         calls = errors = 0
@@ -283,16 +317,16 @@ class RiskAnalystAgent:
             reason = self._why_not_tools(assessment, cells, bbox)
             if reason is None:
                 outcome = await self._with_tools(
-                    assessment, given, cells, at or assessment.valuation_time, bbox
+                    assessment, given, cells, at or assessment.valuation_time, bbox, missing
                 )
                 if isinstance(outcome, AnalystRun):
                     return outcome
                 reason, read, calls, errors = outcome
             log.warning("risk_analyst.tools_fallback", reason=reason, read=len(read))
         if callable(evidence):
-            given = await evidence()
+            given, missing = _split(await evidence())
         used = (*given, *read)
-        analysis = await self._with_evidence(assessment, used)
+        analysis = await self._with_evidence(assessment, used, missing)
         return AnalystRun(
             analysis,
             "evidence",
@@ -300,7 +334,8 @@ class RiskAnalystAgent:
             calls,
             errors,
             reason,
-            tuple(ungrounded_numbers(analysis, assessment, used)),
+            tuple(ungrounded_numbers(analysis, assessment, used, missing)),
+            missing,
         )
 
     def _why_not_tools(
@@ -321,6 +356,7 @@ class RiskAnalystAgent:
         cells: Sequence[Cell],
         at: datetime,
         bbox: BBox | None,
+        missing: Sequence[MissingReading] = (),
     ) -> AnalystRun | tuple[str, tuple[Evidence, ...], int, int]:
         """The tool path: an :class:`AnalystRun`, or why it failed and what it read."""
         assert isinstance(self._client, ToolChatClient)
@@ -331,7 +367,9 @@ class RiskAnalystAgent:
                 role="system",
                 content=_load_system_prompt(hazard) + "\n\n" + read_prompt(TOOLS_PROMPT),
             ),
-            ChatMessage(role="user", content=tool_message(assessment, given, top, at, bbox)),
+            ChatMessage(
+                role="user", content=tool_message(assessment, given, top, at, bbox, missing)
+            ),
         ]
         async with AsyncExitStack() as stack:
             opened = await stack.enter_async_context(self._clients())
@@ -376,15 +414,19 @@ class RiskAnalystAgent:
             calls,
             errors,
             None,
-            tuple(ungrounded_numbers(analysis, assessment, used)),
+            tuple(ungrounded_numbers(analysis, assessment, used, missing)),
+            tuple(missing),
         )
 
     async def _with_evidence(
-        self, assessment: AggregateAssessment, evidence: Sequence[Evidence] = ()
+        self,
+        assessment: AggregateAssessment,
+        evidence: Sequence[Evidence] = (),
+        missing: Sequence[MissingReading] = (),
     ) -> RiskAnalysis:
         """The path of 0.5.0: the summary and the evidence given, one repair, a fallback."""
         hazard = assessment.hazard_type
-        user_msg = analyst_message(assessment, evidence)
+        user_msg = analyst_message(assessment, evidence, missing)
         messages: list[ChatMessage] = [
             ChatMessage(role="system", content=_load_system_prompt(hazard)),
             ChatMessage(role="user", content=user_msg),
