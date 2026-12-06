@@ -8,6 +8,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Research contracts and the supervisor (#14), in `limen_agents.research`:
+  - `Scope`, `Hypothesis`, `Evidence`, `Proposal` and `ResearchPlan`, typed
+    dataclasses with no Pydantic. `PLAN_SCHEMA` is the strict JSON schema the
+    model is given.
+  - `parse_plan` (the Supervisor, deterministic) refuses:
+    - unknown keys, missing fields and non-finite numbers;
+    - evidence the caller did not give;
+    - kinds, regions, parameters or bounds outside the scope;
+    - a period that touches the holdout;
+    - too many proposals.
+    It lists every violation.
+  - `propose` (the Scientist) runs one call, the baseline, or the bounded
+    read-only tool loop, in which a tool reply becomes evidence
+    `tool:<name>:<n>`. It makes one repair, then returns the empty plan. A
+    failed provider falls back and never goes to a second model.
+  - `requests_of` (the Experiment role) produces `ExperimentRequest` values
+    for the application's broker, which validates and enqueues. There is no
+    enqueue tool. `check_tools` refuses tools that are not read-only and
+    tools taking `url`, `sql`, `command`, `shell` or `path`.
 - Local-only selection and capability checks for pretrained models (#15):
   - `LlmConfig(local_only=True)` never selects a cloud provider, even when
     every key is set. Autodetection goes to llama.cpp. `LocalOnlyError` is
