@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Local-only selection and capability checks for pretrained models (#15):
+  - `LlmConfig(local_only=True)` never selects a cloud provider, even when
+    every key is set. Autodetection goes to llama.cpp. `LocalOnlyError` is
+    raised for an explicit Anthropic/OpenAI/Foundry provider, an Ollama Cloud
+    key, or a gateway model routed to a paid API. There is no silent
+    fallback to a cloud.
+  - `ModelCandidate` and `check_candidate`: a catalogue entry for a
+    pretrained model. It records source, pinned revision, runtime (llama.cpp,
+    vLLM, Ollama), GGUF/safetensors, quantisation, weights licence, memory and
+    context. A candidate is refused when it is unpinned, needs remote code,
+    uses another weights format, has a licence not accepted, or does not fit
+    the host. Nothing is downloaded.
+  - `probe`: an opt-in, read-only probe of a model behind an
+    OpenAI-compatible gateway. It sends two synthetic prompts and reports
+    JSON-mode validity and correctness, tool calling, latency, tokens, the
+    model that answered, and invalid outputs. A timeout, an HTTP error or a
+    malformed body is recorded, never raised.
+  - `json_with_repair`: JSON mode, one repair that carries the parse error,
+    then the caller's deterministic fallback. A failed call (timeout, budget,
+    HTTP) goes straight to the fallback.
+
 ## [0.6.5] - 2026-12-03
 
 ### Changed

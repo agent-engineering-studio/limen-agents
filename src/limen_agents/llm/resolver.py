@@ -11,6 +11,11 @@ A cloud key whose SDK is missing does not crash: the self-hosted engine is the
 intended one where the SDKs are not installed. ``provider`` set explicitly
 wins, and fails loudly when its credentials are missing.
 
+``local_only`` (#15) never selects a cloud provider, whatever keys are set:
+autodetection goes straight to llama.cpp, and an explicit cloud provider, an
+Ollama Cloud key or a gateway model routed to a paid API raises
+:class:`LocalOnlyError`. There is no silent fallback to a cloud.
+
 :func:`choose` makes the decision and :func:`build` constructs the library's
 factory. An application with its own factories keeps the decision and replaces
 the construction: ``resolve(config, builders={...})``. It can also take the
@@ -48,7 +53,8 @@ Builder = Callable[["LlmConfig"], LlmClientFactory]
 
 #: Receives each decision of :func:`choose`: ``(event, provider)``, the events
 #: being ``llm.resolver.explicit``, ``llm.resolver.autodetect``,
-#: ``llm.resolver.sdk_missing`` and ``llm.resolver.fallback``.
+#: ``llm.resolver.sdk_missing``, ``llm.resolver.fallback`` and
+#: ``llm.resolver.local_only``.
 OnEvent = Callable[[str, "Provider"], None]
 
 
@@ -63,6 +69,10 @@ class MissingCredentialsError(LlmFactoryError):
         super().__init__(f"provider {provider} but no {missing}")
         self.provider: Provider = provider
         self.missing = missing
+
+
+class LocalOnlyError(LlmFactoryError):
+    """``local_only`` is set but the configuration would reach a cloud."""
 
 
 _MISSING: dict[str, str] = {
@@ -103,6 +113,8 @@ class LlmConfig:
     llamacpp_role_timeouts: Mapping[str, float] = field(default_factory=dict)
     #: Gateway model names routed to a paid API: checked against the budget.
     paid_gateway_models: frozenset[str] = frozenset()
+    #: Never reach a cloud provider, not even when its keys are set.
+    local_only: bool = False
 
     @property
     def has_anthropic(self) -> bool:
@@ -206,6 +218,8 @@ def choose(
     # test that patches the module's ``sdk_available`` still takes effect.
     probe = sdk_available if sdk_available is not None else globals()["sdk_available"]
     emit = on_event if on_event is not None else _log
+    if config.local_only:
+        return _choose_local(config, emit)
     explicit = config.provider
     if explicit is not None:
         emit("llm.resolver.explicit", explicit)
@@ -234,6 +248,24 @@ def choose(
     return "llamacpp"
 
 
+_CLOUD: frozenset[str] = frozenset({"anthropic", "openai", "foundry"})
+
+
+def _choose_local(config: LlmConfig, emit: OnEvent) -> Provider:
+    provider: Provider = config.provider or "llamacpp"
+    if provider in _CLOUD:
+        raise LocalOnlyError(f"local_only but provider {provider} is a cloud")
+    if provider == "ollama" and config.ollama_api_key is not None:
+        raise LocalOnlyError("local_only but an Ollama key is set: that is Ollama Cloud")
+    if provider == "llamacpp":
+        models = {config.llamacpp_model, *config.declared_role_models.values()}
+        paid = sorted(models & config.paid_gateway_models)
+        if paid:
+            raise LocalOnlyError(f"local_only but the gateway routes {paid} to a paid API")
+    emit("llm.resolver.local_only", provider)
+    return provider
+
+
 def resolve(
     config: LlmConfig,
     *,
@@ -260,6 +292,7 @@ def resolve(
 __all__ = [
     "Builder",
     "LlmConfig",
+    "LocalOnlyError",
     "MissingCredentialsError",
     "OnEvent",
     "Provider",
