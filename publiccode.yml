@@ -4,8 +4,8 @@ publiccodeYmlVersion: "0"
 name: limen-agents
 url: "https://github.com/agent-engineering-studio/limen-agents.git"
 landingURL: "https://agentengineering.it/limen-agents/"
-releaseDate: "2026-12-03"
-softwareVersion: "0.6.5"
+releaseDate: "2026-12-06"
+softwareVersion: "0.7.0"
 platforms: [linux, mac, windows]
 categories: [data-analytics, knowledge-management]
 usedBy: []
