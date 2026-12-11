@@ -1,8 +1,8 @@
 """Run the failure-intelligence eval (#17) on the reviewed dossiers.
 
-    uv run python -m evals.failure.run                 # offline: rules and fakes, $0
-    uv run python -m evals.failure.run --out report.md
-    uv run python -m evals.failure.run --base-url http://127.0.0.1:8091 --model qwen3.5-9b
+    python -m limen_agents.evals.failure.run                 # offline: rules and fakes, $0
+    python -m limen_agents.evals.failure.run --out report.md
+    python -m limen_agents.evals.failure.run --base-url http://127.0.0.1:8091 --model qwen3.5-9b
 
 Offline arms, no network and no key:
 
@@ -38,7 +38,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Literal
 
-from evals.failure.cases import CASES, SCOPE, FiCase
+from limen_agents.evals.failure.cases import CASES, SCOPE, FiCase
 from limen_agents.failure import FailureAnalysis, analyse_by_rules, analyse_failure
 from limen_agents.ground_truth import injection_spans
 from limen_agents.llm.base import ChatClient

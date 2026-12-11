@@ -1,4 +1,4 @@
-.PHONY: help check lint format typecheck test build docs eval eval-dry eval-ground-truth eval-reviewer eval-failure eval-knowledge
+.PHONY: help check lint format typecheck test build docs eval eval-dry eval-ground-truth eval-reviewer eval-failure eval-knowledge eval-live
 
 help:
 	@echo "make check      lint, types and tests: the gate CI runs"
@@ -14,6 +14,7 @@ help:
 	@echo "make eval-reviewer      the scientific-reviewer eval offline: rules and fakes, \$$0"
 	@echo "make eval-failure  the failure-intelligence eval offline: rules and fakes, \$$0"
 	@echo "make eval-knowledge     the knowledge-draft eval offline: rules and fakes, \$$0"
+	@echo "make eval-live          the live check of #24 on a gateway model: gates G2/G3/G4"
 
 check: lint typecheck test
 
@@ -48,18 +49,24 @@ eval:
 # The event-extraction eval (#16), offline: rules, fake clients, no key, no cost.
 # ARGS="--base-url http://127.0.0.1:8091 --model <local model>" adds a live arm.
 eval-ground-truth:
-	uv run python -m evals.ground_truth.run $(ARGS)
+	uv run python -m limen_agents.evals.ground_truth.run $(ARGS)
 
 # The scientific-reviewer eval (#18), offline: rules, fake clients, no key, no cost.
 # ARGS="--base-url http://127.0.0.1:8091 --model <local model>" adds a live arm.
 eval-reviewer:
-	uv run python -m evals.reviewer.run $(ARGS)
+	uv run python -m limen_agents.evals.reviewer.run $(ARGS)
 # The failure-intelligence eval (#17), offline: rules, fake clients, no key, no cost.
 # ARGS="--base-url http://127.0.0.1:8091 --model <local model>" adds a live arm.
 eval-failure:
-	uv run python -m evals.failure.run $(ARGS)
+	uv run python -m limen_agents.evals.failure.run $(ARGS)
 
 # The knowledge-draft eval (#19), offline: rules, fake clients, no key, no cost.
 # ARGS="--base-url http://127.0.0.1:8091 --model <local model>" adds a live arm.
 eval-knowledge:
-	uv run python -m evals.knowledge.run $(ARGS)
+	uv run python -m limen_agents.evals.knowledge.run $(ARGS)
+
+# The live check of #24: the probe, then the four live arms, as the gates G2, G3
+# and G4 with a verdict (JSON). Needs a reachable gateway; a local model costs $0.
+# ARGS="--base-url http://127.0.0.1:8091 --model <local model> --paid fast-cloud,quality-cloud"
+eval-live:
+	uv run python -m limen_agents.evals.live $(ARGS)

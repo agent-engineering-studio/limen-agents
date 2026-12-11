@@ -5,11 +5,11 @@ known yet. Reproduce it with:
 
 ```bash
 uv sync --locked
-uv run python -m evals.knowledge.run            # offline, no key, no network, $0
-uv run python -m evals.knowledge.run --base-url http://127.0.0.1:8091 --model <local model>
+uv run python -m limen_agents.evals.knowledge.run            # offline, no key, no network, $0
+uv run python -m limen_agents.evals.knowledge.run --base-url http://127.0.0.1:8091 --model <local model>
 ```
 
-The cases are in `evals/knowledge/cases.py`: 7 cases over 11 short Italian
+The cases are in `src/limen_agents/evals/knowledge/cases.py`: 7 cases over 11 short Italian
 reports in the shape of Limen's `docs/misure`. They are **invented for this
 eval**, figures included; none is a real measurement. Each case tests one
 difficulty: a measurement, a negative result and a hypothesis together; an

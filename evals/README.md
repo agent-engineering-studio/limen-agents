@@ -1,9 +1,9 @@
 # Agent eval: Claude on the Limen MCP server
 
 (The event-extraction eval of #16 is a separate one, in
-[`ground_truth/`](ground_truth/run.py): `make eval-ground-truth`, offline;
+[`limen_agents.evals.ground_truth`](../src/limen_agents/evals/ground_truth/run.py): `make eval-ground-truth`, offline;
 its report is in `docs/ground-truth-eval.md`. The scientific-reviewer eval
-of #18 is in [`reviewer/`](reviewer/run.py): `make eval-reviewer`, offline;
+of #18 is in [`limen_agents.evals.reviewer`](../src/limen_agents/evals/reviewer/run.py): `make eval-reviewer`, offline;
 its report is in `docs/reviewer-eval.md`.)
 
 Does an assistant connected to the project's one MCP server answer people's

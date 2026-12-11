@@ -1,8 +1,8 @@
 """Run the scientific-reviewer eval (#18) on the annotated cases.
 
-    uv run python -m evals.reviewer.run                  # offline: rules and fakes, $0
-    uv run python -m evals.reviewer.run --out report.md
-    uv run python -m evals.reviewer.run --base-url http://127.0.0.1:8091 --model qwen3.5-9b
+    python -m limen_agents.evals.reviewer.run                  # offline: rules and fakes, $0
+    python -m limen_agents.evals.reviewer.run --out report.md
+    python -m limen_agents.evals.reviewer.run --base-url http://127.0.0.1:8091 --model qwen3.5-9b
 
 Offline it measures five arms on the same cases, with no network and no key:
 
@@ -39,7 +39,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from evals.reviewer.cases import CASES, ExpectedError, RvCase
+from limen_agents.evals.reviewer.cases import CASES, ExpectedError, RvCase
 from limen_agents.llm.base import ChatClient
 from limen_agents.llm.stub import StubChatClient
 from limen_agents.reviewer import (
