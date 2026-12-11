@@ -5,11 +5,11 @@ known yet. Reproduce it with:
 
 ```bash
 uv sync --locked
-uv run python -m evals.ground_truth.run            # offline, no key, no network, $0
-uv run python -m evals.ground_truth.run --base-url http://127.0.0.1:8091 --model <local model>
+uv run python -m limen_agents.evals.ground_truth.run            # offline, no key, no network, $0
+uv run python -m limen_agents.evals.ground_truth.run --base-url http://127.0.0.1:8091 --model <local model>
 ```
 
-The cases are in `evals/ground_truth/cases.py`: 15 short Italian documents
+The cases are in `src/limen_agents/evals/ground_truth/cases.py`: 15 short Italian documents
 **invented for this eval** (no article reproduced), 9 annotated events, one
 difficulty each: a written date, «ieri», only the publication day, no
 municipality, no date at all, the same event from two outlets, a weather

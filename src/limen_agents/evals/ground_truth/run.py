@@ -1,8 +1,8 @@
 """Run the ground-truth extraction eval (#16) on the annotated cases.
 
-    uv run python -m evals.ground_truth.run                 # offline: rules and fakes, $0
-    uv run python -m evals.ground_truth.run --out report.md
-    uv run python -m evals.ground_truth.run --base-url http://127.0.0.1:8091 --model qwen3.5-9b
+    python -m limen_agents.evals.ground_truth.run                 # offline: rules and fakes, $0
+    python -m limen_agents.evals.ground_truth.run --out report.md
+    python -m limen_agents.evals.ground_truth.run --base-url http://127.0.0.1:8091 --model qwen
 
 Offline it measures five arms on the same cases, with no network and no key:
 
@@ -44,7 +44,7 @@ from typing import Any, Literal
 
 from limen_core.models.hazard import HazardType
 
-from evals.ground_truth.cases import CASES, GAZETTEER, Expected, GtCase
+from limen_agents.evals.ground_truth.cases import CASES, GAZETTEER, Expected, GtCase
 from limen_agents.ground_truth import (
     MIN_QUOTE_CHARS,
     EventCandidate,

@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from evals.failure import run as fi_eval
-from evals.failure.cases import CASES, SCOPE
+from limen_agents.evals.failure import run as fi_eval
+from limen_agents.evals.failure.cases import CASES, SCOPE
 from limen_agents.failure import (
     Fact,
     FailureDossier,

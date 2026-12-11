@@ -330,6 +330,20 @@ The eval (`make eval-knowledge`, offline, $0) and its limits are in [docs/knowle
 
 `unknown_numbers(text, source)` gives the numbers of a text that are not in the message the model received. `evaluate_briefing` adds the rules of a public briefing: length, no lists, no alarm terms, no orders to the reader. These are pure functions, with no model.
 
+## Live check of the agents (#24)
+
+The four development suites (Ground Truth, reviewer, failure, knowledge) ship in the package as `limen_agents.evals`, so an application can measure a real model on them on a schedule. `run_live(client, capabilities=probe(...), is_paid=...)` runs every live arm next to its deterministic baseline and returns a `LiveReport` with the gates of #24, each `GO`, `NO-GO` or `inconclusive`:
+
+- **G2**: the reviewer, failure and knowledge suites in one call against their rules. The tool loop is measured only on a client that can call tools; a JSON-only client leaves it not measured, and local tool calling stays off.
+- **G3**: precision, recall and F1 of the extraction against the rules with the gazetteer.
+- **G4**: the probe (JSON mode, tool calling) and any answer served by a paid model (cloud egress).
+
+The criteria (`Thresholds`: answered share 80 %, non-inferiority margin 0.05 on the quality against the rules, at most 10 % of calls in error) are fixed in the release, before any run. A number not measured is `None`, never 0. An unreachable endpoint (the probe's JSON step not measured) runs no suite and leaves every gate `inconclusive`; so does a suite whose calls mostly raised: that measures the infrastructure, not the model. The verdict enables nothing by itself.
+
+```bash
+make eval-live ARGS="--base-url http://127.0.0.1:8091 --model qwen3.5-9b --paid fast-cloud,quality-cloud"
+```
+
 ## Agent eval
 
 [`evals/`](evals/README.md) measures Claude answering through this server: 31 questions on the ISPRA data (an area's hazard and exposure, rankings, landslide counts, a point, monitoring, code meanings, three traps), each graded against a truth recomputed from the live IdroGEO API on every run, plus whether the answer cites ISPRA and whether the model checked its numbers. The eval builds its server with `create_server(extra_tools=...)`, adding the readings of `ispra_idrogeo.facts`; those tools are not in the package.

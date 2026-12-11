@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from limen_core.models.hazard import HazardType
 
-from evals.ground_truth import run as gt_eval
-from evals.ground_truth.cases import CASES
 from limen_agents.chat import ChatEventExtractor
 from limen_agents.chat.event_extractor import ExtractedEvent, documents_of, events_of
+from limen_agents.evals.ground_truth import run as gt_eval
+from limen_agents.evals.ground_truth.cases import CASES
 from limen_agents.ground_truth import (
     SourceDocument,
     extract_by_rules,

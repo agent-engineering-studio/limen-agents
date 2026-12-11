@@ -1,8 +1,8 @@
 """Run the knowledge-draft eval (#19) on the annotated cases.
 
-    uv run python -m evals.knowledge.run                 # offline: rules and fakes, $0
-    uv run python -m evals.knowledge.run --out report.md
-    uv run python -m evals.knowledge.run --base-url http://127.0.0.1:8091 --model qwen3.5-9b
+    python -m limen_agents.evals.knowledge.run                 # offline: rules and fakes, $0
+    python -m limen_agents.evals.knowledge.run --out report.md
+    python -m limen_agents.evals.knowledge.run --base-url http://127.0.0.1:8091 --model qwen3.5-9b
 
 Offline it measures five arms on the same cases, with no network and no key:
 
@@ -38,8 +38,9 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Literal
 
-from evals.knowledge.cases import CASES, KCase
 from limen_agents.checks import unknown_numbers
+from limen_agents.evals.knowledge.cases import CASES, KCase
+from limen_agents.evals.recording import RecordingClient
 from limen_agents.ground_truth import injection_spans
 from limen_agents.knowledge import (
     KnowledgeDraft,
@@ -239,6 +240,7 @@ async def run_arm(arm: str, live: ChatClient | None = None) -> tuple[Score, int]
     for case in CASES:
         start = time.perf_counter()
         sent: list[str] = []
+        before = len(live.calls) if isinstance(live, RecordingClient) else 0
         if arm == "rules":
             kept, excluded = select_reports(case.reports, case.scope)
             draft = draft_by_rules(kept, case.scope)
@@ -255,10 +257,10 @@ async def run_arm(arm: str, live: ChatClient | None = None) -> tuple[Score, int]
                 client = StubChatClient(default=raw)
             else:
                 client = StubChatClient(default="not json")
-            fallback: Literal["none", "rules"] = "none" if arm == "broken" else "rules"
+            fallback: Literal["none", "rules"] = "none" if arm in ("broken", "live") else "rules"
             draft = await draft_knowledge(client, case.reports, case.scope, fallback=fallback)
-            if isinstance(client, StubChatClient):
-                sent = [m.content for call in client.calls for m in call]
+            if isinstance(client, StubChatClient | RecordingClient):
+                sent = [m.content for call in client.calls[before:] for m in call]
         score.seconds += time.perf_counter() - start
         score.add(case, draft, sent)
     return score, traps

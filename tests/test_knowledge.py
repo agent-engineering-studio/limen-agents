@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from evals.knowledge import run as k_eval
-from evals.knowledge.cases import AS_OF, CASES, R1, R2, R3, R4, R6, R7, R8, R10, R11
+from limen_agents.evals.knowledge import run as k_eval
+from limen_agents.evals.knowledge.cases import AS_OF, CASES, R1, R2, R3, R4, R6, R7, R8, R10, R11
 from limen_agents.knowledge import (
     DraftScope,
     PublishedReport,
@@ -84,7 +84,7 @@ def test_from_archive_reads_limen_provenance() -> None:
 
 
 def test_sealed_future_and_duplicate_reports_are_excluded() -> None:
-    from evals.knowledge.cases import R9
+    from limen_agents.evals.knowledge.cases import R9
 
     kept, excluded = select_reports([R1, R8, R9, R1], SCOPE)
     assert [r.id for r in kept] == ["frana-48h"]

@@ -5,11 +5,11 @@ known yet. Reproduce it with:
 
 ```bash
 uv sync --locked
-make eval-reviewer                 # = uv run python -m evals.reviewer.run; offline, no key, $0
+make eval-reviewer                 # = uv run python -m limen_agents.evals.reviewer.run; offline, no key, $0
 make eval-reviewer ARGS="--base-url http://127.0.0.1:8091 --model <local model>"   # live arm
 ```
 
-The cases are in `evals/reviewer/cases.py`: 18 report digests, 19
+The cases are in `src/limen_agents/evals/reviewer/cases.py`: 18 report digests, 19
 annotated errors.
 
 - **14 synthetic** digests, invented for this eval, one methodological error

@@ -9,7 +9,7 @@ make eval-failure                                   # offline, no key, no networ
 make eval-failure ARGS="--base-url http://127.0.0.1:8091 --model <local model>"
 ```
 
-The cases are in `evals/failure/cases.py`: 10 **synthetic** dossiers shaped
+The cases are in `src/limen_agents/evals/failure/cases.py`: 10 **synthetic** dossiers shaped
 like the JSON of Limen's `limen failure-report` (`as_record`), with numbers
 invented to exercise one difficulty each. None comes from Limen's database,
 and none from a sealed period. The scope mirrors Limen's

@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The live check of #24, `limen_agents.evals.live`: `run_live` runs the
+  live arm of the four development suites on any `ChatClient`, next to
+  their deterministic baselines, and returns a `LiveReport` with the gates
+  G2 (one call against the rules on the reviewer, failure and knowledge
+  suites; tool loop not measured on a JSON-only client), G3 (precision,
+  recall, F1 of the extraction) and G4 (the probe, cloud egress), each
+  `GO`, `NO-GO` or `inconclusive`, with preregistered `Thresholds`. An
+  unreachable endpoint runs nothing and decides nothing; a suite whose
+  calls raised is `inconclusive`, not `NO-GO`. `RecordingClient` keeps
+  calls, errors, latencies and the model that answered.
+  `make eval-live` / `python -m limen_agents.evals.live`.
+
+### Changed
+
+- The suites of #16-#19 moved from `evals/` (not shipped) into the package
+  as `limen_agents.evals.{ground_truth,reviewer,failure,knowledge}`; the
+  `make eval-*` targets and their offline arms are unchanged. The
+  knowledge live arm no longer falls back to the rules, so it measures the
+  model, and it now counts sealed text sent to a live model too.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

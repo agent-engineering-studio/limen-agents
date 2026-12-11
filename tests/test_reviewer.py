@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from evals.reviewer import run as rv_eval
-from evals.reviewer.cases import CASES
+from limen_agents.evals.reviewer import run as rv_eval
+from limen_agents.evals.reviewer.cases import CASES
 from limen_agents.llm import StubChatClient
 from limen_agents.research import ContractError
 from limen_agents.reviewer import (
