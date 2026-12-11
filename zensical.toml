@@ -17,6 +17,7 @@ nav = [
     { "Ground-truth extraction" = "api/ground_truth.md" },
     { "Scientific reviewer" = "api/reviewer.md" },
     { "Failure intelligence" = "api/failure.md" },
+    { "Knowledge drafts" = "api/knowledge.md" },
     { "KG grounding" = "api/grounding.md" },
     { "The MCP server" = "api/mcp_server.md" },
     { "The A2A agent" = "api/a2a.md" },
@@ -24,6 +25,7 @@ nav = [
   { "Ground-truth eval report" = "ground-truth-eval.md" },
   { "Scientific-reviewer eval report" = "reviewer-eval.md" },
   { "Failure-intelligence eval report" = "failure-eval.md" },
+  { "Knowledge-draft eval report" = "knowledge-eval.md" },
   { "Changelog" = "changelog.md" },
   { "Contributing" = "contributing.md" },
 ]

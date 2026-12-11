@@ -291,6 +291,41 @@ for s in suggestions_of(analysis):
 
 The eval on 10 reviewed dossiers (`make eval-failure`, offline, $0) and its limits are in [docs/failure-eval.md](docs/failure-eval.md): no language model has been measured yet.
 
+## Knowledge drafts
+
+`limen_agents.knowledge` drafts text for a research book, such as a chapter, a page or a change proposal. It uses **only the published reports the application supplies**, for example Limen's `docs/misure` files with their provenance. The result is a `KnowledgeDraft` for a person to review. It never publishes, never writes to GitHub or to a file, never opens a URL, and never reads a holdout.
+
+```python
+from limen_agents.knowledge import (
+    DraftScope,
+    PublishedReport,
+    draft_knowledge,
+    render_markdown,
+    review,
+)
+
+reports = [PublishedReport.from_archive(md, provenance, subject="#712", outcome="negative")]
+scope = DraftScope(
+    title="Frane: cosa sappiamo",
+    question="...",
+    as_of=today,
+    subjects=("#712",),
+    targets=frozenset({"docs/book/05-misurare.md"}),
+    holdout=(sealed_start, sealed_end),
+)
+draft = await draft_knowledge(client, reports, scope)  # fallback="rules" by default
+print(render_markdown(draft))  # an Italian draft, marked as one
+draft = review(draft, reviewer="...", decision="approved", at=now)  # still not published
+```
+
+- **Four kinds of statement**: `measurement` (dated by its report, with the commit), `negative_result`, `implemented` and `hypothesis`. Each kind needs the right report behind it. A measurement cites a measurement or decision report, an implemented status cites a status report, and a negative result cites a report whose outcome is negative or inconclusive.
+- **Every statement is checked**: its quotes must be verbatim in the report (`find_quote`), its numbers must be in its quotes (`unknown_numbers`), its references (URLs, DOIs, `#N`) must be in the cited reports, and its words must overlap the quotes (`lexical_support`). An application can add its own `semantic` check.
+- **Sealed reports stay sealed**: a report whose period touches `scope.holdout`, or dated after `as_of`, is excluded before the call, and its text is never sent.
+- **Stale and contradictory evidence is said, not smoothed**: an old report flags its statement `stale`. A superseded report cannot carry a finding on its own. When reports on a subject disagree, a finding must cite both sides, and the conflict is listed. A subject with no finding is listed as *not measured*.
+- **Local first**: any `ChatClient` works, in JSON mode with one repair. `draft_by_rules` is the deterministic fallback, and it only quotes the reports.
+
+The eval (`make eval-knowledge`, offline, $0) and its limits are in [docs/knowledge-eval.md](docs/knowledge-eval.md). No language model has been measured yet.
+
 ## Checks
 
 `unknown_numbers(text, source)` gives the numbers of a text that are not in the message the model received. `evaluate_briefing` adds the rules of a public briefing: length, no lists, no alarm terms, no orders to the reader. These are pure functions, with no model.
