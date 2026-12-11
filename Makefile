@@ -1,4 +1,4 @@
-.PHONY: help check lint format typecheck test build docs eval eval-dry eval-ground-truth eval-reviewer
+.PHONY: help check lint format typecheck test build docs eval eval-dry eval-ground-truth eval-reviewer eval-failure
 
 help:
 	@echo "make check      lint, types and tests: the gate CI runs"
@@ -12,6 +12,7 @@ help:
 	@echo "make eval       the agent eval of Claude (paid API calls, ANTHROPIC_API_KEY)"
 	@echo "make eval-ground-truth  the event-extraction eval offline: rules and fakes, \$$0"
 	@echo "make eval-reviewer      the scientific-reviewer eval offline: rules and fakes, \$$0"
+	@echo "make eval-failure  the failure-intelligence eval offline: rules and fakes, \$$0"
 
 check: lint typecheck test
 
@@ -52,3 +53,7 @@ eval-ground-truth:
 # ARGS="--base-url http://127.0.0.1:8091 --model <local model>" adds a live arm.
 eval-reviewer:
 	uv run python -m evals.reviewer.run $(ARGS)
+# The failure-intelligence eval (#17), offline: rules, fake clients, no key, no cost.
+# ARGS="--base-url http://127.0.0.1:8091 --model <local model>" adds a live arm.
+eval-failure:
+	uv run python -m evals.failure.run $(ARGS)

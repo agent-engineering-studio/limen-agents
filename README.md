@@ -265,6 +265,31 @@ review.model_findings  # the model's, "confirmed" by a rule or "advisory"; never
 - **Any `ChatClient`**, JSON mode, one repair, then the rules alone (`fell_back`).
 
 The eval on 18 annotated cases, 4 of them transcribed from Limen's archived measurements (`make eval-reviewer`, offline, $0), and its honest limits are in [docs/reviewer-eval.md](docs/reviewer-eval.md): the rules find every error a rule can see and none of the four only a reader sees; no language model has been measured yet.
+## Failure intelligence
+
+`limen_agents.failure` asks a model *why a forecast may have failed* and keeps only what a deterministic check accepts. The application diagnoses each failure first (in Limen, `limen failure-report`: one cause per missed event or alert without event, from the saved breakdown) and hands the record over as a `FailureDossier`: facts with stable refs (`F1:gap`, `F1:evidence.decomposition.signals.innesco`), and notes of free text from other sources.
+
+```python
+from limen_agents.failure import FailureScope, RuleAction, analyse_failure, dossier_from_record, suggestions_of
+
+scope = FailureScope(
+    causes=frozenset(CAUSES),                               # the application's vocabulary
+    ablations={"backtest_alert_moderate": "backtest with Moderate as the alert class", ...},
+    rules={"trigger_below_threshold": RuleAction("backtest_alert_moderate", statement, falsified_if)},
+)
+dossier = dossier_from_record(record, extra_facts=gauge_facts, notes=press_notes)
+analysis = await analyse_failure(client, dossier, scope)    # client=None: the rules only
+for s in suggestions_of(analysis):
+    print(s.kind, s.hypothesis, s.evidence, s.falsified_if, s.flags)
+```
+
+- **Observations and hypotheses are apart.** An observation states what one fact says as a typed relation (`lt`, `eq`, `missing`, `is_true`, `says` for a verbatim quote of a note), and the relation is evaluated on the fact's value: a null read as zero, a «below» that is above, a number the fact does not carry are refused. A hypothesis rests on accepted observations, takes a cause from the caller's vocabulary and an ablation from its allowlist, and states what would falsify it.
+- **No causality claimed, nothing run.** A statement worded as a proven cause («ha causato», «due to», «certainly») is refused. `suggestions_of` gives a kind, the hypothesis and its evidence refs: no period, no parameter, no queue. The application's broker maps the kind to a run outside its sealed period, or refuses.
+- **Contradictions surface.** Facts of the same quantity from different sources that disagree are `analysis.conflicts`, and what rests on them is flagged `contradicted_evidence`; a cause other than the deterministic one is flagged `differs_from_deterministic_cause`.
+- **Text is data**: notes go as JSON strings, and a sentence that reads as an instruction cannot be quoted.
+- **Local first.** Any `ChatClient`, JSON mode, one repair; then `analyse_by_rules` (the application's own cause restated) or, with `fallback="none"`, `answered=False`.
+
+The eval on 10 reviewed dossiers (`make eval-failure`, offline, $0) and its limits are in [docs/failure-eval.md](docs/failure-eval.md): no language model has been measured yet.
 
 ## Checks
 

@@ -31,6 +31,21 @@ All notable changes to this project are documented here. The format follows
     rules, oracle, adversarial, go-key, broken, and an opt-in live arm.
     Report in `docs/reviewer-eval.md`: no language model measured yet.
 
+- Failure intelligence (#17), in `limen_agents.failure`:
+  - `FailureDossier`, `Fact`, `Note` and `dossier_from_record`, which turns
+    one record of Limen's `limen failure-report` JSON into facts with stable
+    refs; `conflicts_of` finds the quantities different sources disagree on.
+  - `analyse_failure` on any `ChatClient` (JSON mode, one repair; `None` or
+    a failed model goes to `analyse_by_rules`, or `answered=False` with
+    `fallback="none"`). `parse_analysis` checks every observation's relation
+    on the fact's value (`relation_holds`), its numbers, verbatim quotes of
+    notes outside injected sentences; every hypothesis's cause, allowlisted
+    ablation, falsifier, numbers and wording (`causal_claims`).
+  - `suggestions_of`: `AblationSuggestion` values with the evidence refs, no
+    period and no parameter: the application's broker decides.
+  - `evals/failure`: 10 reviewed synthetic dossiers, offline arms (rules,
+    oracle, adversarial, broken, broken+rules) and an opt-in live arm;
+    `make eval-failure`. The report is in `docs/failure-eval.md`.
 - Ground-truth extraction from supplied documents (#16), in
   `limen_agents.ground_truth`:
   - `SourceDocument`, `EventCandidate`, `EvidenceSpan`, `Rejection` and
