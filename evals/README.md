@@ -2,7 +2,9 @@
 
 (The event-extraction eval of #16 is a separate one, in
 [`ground_truth/`](ground_truth/run.py): `make eval-ground-truth`, offline;
-its report is in `docs/ground-truth-eval.md`.)
+its report is in `docs/ground-truth-eval.md`. The scientific-reviewer eval
+of #18 is in [`reviewer/`](reviewer/run.py): `make eval-reviewer`, offline;
+its report is in `docs/reviewer-eval.md`.)
 
 Does an assistant connected to the project's one MCP server answer people's
 questions right? 31 questions ([CASES.md](CASES.md)), in Italian and English,
