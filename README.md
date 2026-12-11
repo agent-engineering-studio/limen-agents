@@ -228,6 +228,44 @@ for c in result.candidates:
 
 The eval on 15 annotated cases (`make eval-ground-truth`, offline, $0) and its honest limits are in [docs/ground-truth-eval.md](docs/ground-truth-eval.md): no language model has been measured yet.
 
+## Scientific reviewer
+
+`limen_agents.reviewer` reviews a **development-only** measurement report before anyone reads its numbers. It does not decide: the verdict comes from deterministic rules, and a model, if one is given, can only add findings next to them.
+
+```python
+from limen_agents.reviewer import Period, ReportDigest, ReviewConfig, review_report
+
+digest = ReportDigest(
+    "run-42",
+    "benchmark",
+    metrics={
+        "test": {
+            "recall": 0.62,
+            "events": 48,
+            "load": 0.1,
+            "interval": {"low": 0.48, "high": 0.75},
+            "not_measured": 0.03,
+        }
+    },
+    claims={"c1": "Recall del 62% a carico del 10%."},
+    units={"load": "share"},
+    calibration=Period(date(2019, 1, 1), date(2019, 12, 31)),
+    test=Period(date(2024, 1, 1), date(2024, 12, 31)),
+    chooses=True,
+)
+review = await review_report(digest, client, config=ReviewConfig(sealed=sealed_period))
+review.verdict  # "ok" | "warnings" | "blocking_failures" | "refused_holdout": the rules'
+review.rule_findings  # codes, evidence ids (metrics.test.recall, claim:c1, period.test)
+review.model_findings  # the model's, "confirmed" by a rule or "advisory"; never in the verdict
+```
+
+- **Rules first, always** (`check_report`, pure): split declared (temporal or by regions), no leakage between calibration and test, the sealed period untouched, a denominator for every rate, a base rate next to a hit rate, units, numbers in the conclusions that are in the metrics, coverage, intervals, sample size. The key lists are in `ReviewConfig` (defaults follow Limen's lab checklist).
+- **The model cannot grant GO.** Its answer follows `CRITIQUE_SCHEMA`: findings with a closed set of codes, each citing evidence ids of the report. A `decision` key breaks the contract; a finding that states GO, NO-GO or a promotion, cites evidence the report does not have, or quotes a number of no metric is rejected. A rule code the rules did not find is kept apart as `unconfirmed`.
+- **No holdout access.** A report whose split touches the sealed period is `refused_holdout`, and no model is called. The reviewer gets the sealed period's dates, never its data.
+- **Any `ChatClient`**, JSON mode, one repair, then the rules alone (`fell_back`).
+
+The eval on 18 annotated cases, 4 of them transcribed from Limen's archived measurements (`make eval-reviewer`, offline, $0), and its honest limits are in [docs/reviewer-eval.md](docs/reviewer-eval.md): the rules find every error a rule can see and none of the four only a reader sees; no language model has been measured yet.
+
 ## Checks
 
 `unknown_numbers(text, source)` gives the numbers of a text that are not in the message the model received. `evaluate_briefing` adds the rules of a public briefing: length, no lists, no alarm terms, no orders to the reader. These are pure functions, with no model.

@@ -8,6 +8,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The scientific reviewer (#18), in `limen_agents.reviewer`:
+  - `ReportDigest` (metrics, conclusions, units, a temporal or regional
+    split), `ReviewConfig`, `Finding`, `Critique` and `ScientificReview`.
+  - `check_report`: the deterministic checklist. Codes `holdout_touched`,
+    `leakage`, `split_missing`, `denominator_missing`, `base_rate_missing`,
+    `unit_inconsistent`, `unsupported_number` (blocking by default),
+    `coverage_missing`, `interval_missing`, `sample_too_small`. Each finding
+    points at evidence ids (`metrics.<path>`, `claim:<id>`, `period.*`,
+    `split.*`).
+  - `review_report`: the rules, then optionally a model's typed critique
+    through any `ChatClient` (JSON mode, one repair, then the rules alone).
+    The verdict is the rules'. Model findings are `confirmed`, `advisory`
+    (`overclaim`, `causal_claim`, `cherry_picking`, `other`) or kept apart as
+    `unconfirmed`. A report touching the sealed period is `refused_holdout`
+    and no model is called.
+  - `parse_critique` and `CRITIQUE_SCHEMA`: no decision field, a `decision`
+    key breaks the contract, decision language, unknown codes, unknown
+    evidence and numbers of no metric are refused.
+  - The eval in `evals/reviewer/` (`make eval-reviewer`, offline, $0): 18
+    annotated cases, 4 transcribed from Limen's archived measurements; arms
+    rules, oracle, adversarial, go-key, broken, and an opt-in live arm.
+    Report in `docs/reviewer-eval.md`: no language model measured yet.
+
 - Ground-truth extraction from supplied documents (#16), in
   `limen_agents.ground_truth`:
   - `SourceDocument`, `EventCandidate`, `EvidenceSpan`, `Rejection` and
