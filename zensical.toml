@@ -14,10 +14,12 @@ nav = [
     { "The spending cap" = "api/budget.md" },
     { "Faithfulness checks" = "api/checks.md" },
     { "Chat agents" = "api/chat.md" },
+    { "Ground-truth extraction" = "api/ground_truth.md" },
     { "KG grounding" = "api/grounding.md" },
     { "The MCP server" = "api/mcp_server.md" },
     { "The A2A agent" = "api/a2a.md" },
   ] },
+  { "Ground-truth eval report" = "ground-truth-eval.md" },
   { "Changelog" = "changelog.md" },
   { "Contributing" = "contributing.md" },
 ]

@@ -1,4 +1,4 @@
-.PHONY: help check lint format typecheck test build docs eval eval-dry
+.PHONY: help check lint format typecheck test build docs eval eval-dry eval-ground-truth
 
 help:
 	@echo "make check      lint, types and tests: the gate CI runs"
@@ -10,6 +10,7 @@ help:
 	@echo "make docs       the documentation site"
 	@echo "make eval-dry   the agent eval offline: an oracle, no key, no cost"
 	@echo "make eval       the agent eval of Claude (paid API calls, ANTHROPIC_API_KEY)"
+	@echo "make eval-ground-truth  the event-extraction eval offline: rules and fakes, \$$0"
 
 check: lint typecheck test
 
@@ -40,3 +41,8 @@ eval-dry:
 # Paid API calls (about $0.05 a case on claude-sonnet-5-5): ARGS="--limit 5" for a pilot.
 eval:
 	uv run python -m evals.run $(ARGS)
+
+# The event-extraction eval (#16), offline: rules, fake clients, no key, no cost.
+# ARGS="--base-url http://127.0.0.1:8091 --model <local model>" adds a live arm.
+eval-ground-truth:
+	uv run python -m evals.ground_truth.run $(ARGS)

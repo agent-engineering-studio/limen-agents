@@ -6,6 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Ground-truth extraction from supplied documents (#16), in
+  `limen_agents.ground_truth`:
+  - `SourceDocument`, `EventCandidate`, `EvidenceSpan`, `Rejection` and
+    `ExtractionResult`. A candidate carries hazard, day and its precision
+    (`exact`, `relative`, `publication`, `unknown`), part of day, trigger,
+    place, municipalities, region, sources, uncertainty, what is `missing`
+    and `flags`.
+  - `extract_candidates` works on any `ChatClient` (llama.cpp, Ollama,
+    OpenAI-compatible gateway, Anthropic): JSON mode, one repair, then
+    *not answered* or, with `fallback="rules"`, the rules. No web search, no
+    URL is opened, no paid API is required.
+  - `parse_candidates` checks the answer. Every quote must be in its
+    document (`find_quote`). It refuses quotes of a sentence that reads as an
+    instruction (`injection_spans`), municipalities written only there,
+    another hazard, unsupplied documents, a day after publication or more
+    than `max_age_days` before it, and inconsistent date precision. It
+    merges the same event within one answer and raises the uncertainty when
+    fields are missing.
+  - `extract_by_rules`: the deterministic baseline (Italian keywords and
+    dates, the application's gazetteer).
+  - `ChatEventExtractor` in `limen_agents.chat`: `EventExtractor`'s
+    `extract` and `confirm` on any chat client, with `documents_of` and
+    `events_of` to go between headlines, candidates and `ExtractedEvent`.
+    `EventExtractor` (Anthropic Message Batches) is unchanged.
+  - `evals/ground_truth`: 15 annotated cases, offline arms (rules, oracle,
+    adversarial, broken, broken+rules) and an opt-in live arm;
+    `make eval-ground-truth`. The report, with what was not measured, is in
+    `docs/ground-truth-eval.md`.
+
+### Changed
+
+- `HAZARD_NAME_IT` and `REGIONS` are defined in `limen_agents.ground_truth`.
+  `limen_agents.chat.event_extractor` still exports them under the same
+  names.
+
 ## [0.7.1] - 2026-12-06
 
 ### Changed
