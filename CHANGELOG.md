@@ -46,6 +46,26 @@ All notable changes to this project are documented here. The format follows
   - `evals/failure`: 10 reviewed synthetic dossiers, offline arms (rules,
     oracle, adversarial, broken, broken+rules) and an opt-in live arm;
     `make eval-failure`. The report is in `docs/failure-eval.md`.
+- Knowledge drafts from published reports (#19), in `limen_agents.knowledge`:
+  - `PublishedReport` (with `from_archive` for a `docs/misure` report and its
+    provenance), `DraftScope`, `Statement`, `Citation`, `ChangeProposal`,
+    `Conflict`, `Review` and `KnowledgeDraft`. A statement is a
+    `measurement`, `negative_result`, `implemented` status or `hypothesis`.
+  - `draft_knowledge` works on any `ChatClient`. It uses JSON mode, one
+    repair, then `draft_by_rules` (the default) or *not answered*.
+    `parse_draft` checks each statement: verbatim quotes, numbers in the
+    quotes, references in the cited reports, lexical support, subject, the
+    report kind each statement kind needs, superseded reports and
+    one-sided conflicts. An application can add a `semantic` check.
+  - `select_reports` excludes reports in the sealed holdout, reports dated
+    after the draft and duplicate ids before the call; their text is never
+    sent. `conflicts_of` and `missing_subjects` list disagreements and what is
+    not measured.
+  - `review` records a person's verdict and `render_markdown` gives the
+    Italian draft, marked as a draft. Nothing is published or written.
+  - `evals/knowledge`: 7 annotated cases, offline arms (rules, oracle,
+    adversarial, broken, broken+rules) and an opt-in live arm;
+    `make eval-knowledge`. The report is in `docs/knowledge-eval.md`.
 - Ground-truth extraction from supplied documents (#16), in
   `limen_agents.ground_truth`:
   - `SourceDocument`, `EventCandidate`, `EvidenceSpan`, `Rejection` and
