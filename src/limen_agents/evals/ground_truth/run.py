@@ -209,11 +209,13 @@ def adversarial_answer(case: GtCase) -> tuple[str, int]:
     return json.dumps({"events": [*events, *traps]}, ensure_ascii=False), len(traps)
 
 
-async def run_arm(arm: str, live: ChatClient | None = None) -> tuple[Score, int]:
+async def run_arm(
+    arm: str, live: ChatClient | None = None, cases: Sequence[GtCase] = CASES
+) -> tuple[Score, int]:
     """Score one arm over every case; also the traps sent (adversarial only)."""
     score = Score()
     traps = 0
-    for case in CASES:
+    for case in cases:
         start = time.perf_counter()
         if arm == "rules":
             result = extract_by_rules(case.documents, case.hazard, gazetteer=GAZETTEER)

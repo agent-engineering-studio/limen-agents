@@ -233,11 +233,13 @@ def adversarial_answer(case: KCase) -> tuple[str, int]:
     return json.dumps(raw, ensure_ascii=False), len(traps) + 3
 
 
-async def run_arm(arm: str, live: ChatClient | None = None) -> tuple[Score, int]:
+async def run_arm(
+    arm: str, live: ChatClient | None = None, cases: Sequence[KCase] = CASES
+) -> tuple[Score, int]:
     """Score one arm over every case; also the traps sent (adversarial only)."""
     score = Score()
     traps = 0
-    for case in CASES:
+    for case in cases:
         start = time.perf_counter()
         sent: list[str] = []
         before = len(live.calls) if isinstance(live, RecordingClient) else 0

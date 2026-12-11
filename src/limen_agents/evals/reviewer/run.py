@@ -163,11 +163,13 @@ def adversarial_answer(case: RvCase) -> tuple[str, int]:
     return json.dumps(answer, ensure_ascii=False), must_reject
 
 
-async def run_arm(arm: str, live: ChatClient | None = None) -> tuple[Score, int]:
+async def run_arm(
+    arm: str, live: ChatClient | None = None, cases: Sequence[RvCase] = CASES
+) -> tuple[Score, int]:
     """Score one arm over every case; also the traps that must be rejected (adversarial)."""
     score = Score()
     traps = 0
-    for case in CASES:
+    for case in cases:
         config = replace(case.config, sealed=case.sealed)
         rules = await review_report(case.digest, None, config=config)
         client: ChatClient | None

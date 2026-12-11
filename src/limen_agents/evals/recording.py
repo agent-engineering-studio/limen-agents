@@ -15,17 +15,23 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from limen_agents.llm.base import ChatClient, ChatMessage
+from limen_agents.llm.budget import BudgetExceededError
 
 
 @dataclass
 class RecordingClient:
-    """Wraps ``inner``; ``calls``, ``errors`` and ``answered_by`` grow with each chat."""
+    """Wraps ``inner``; ``calls``, ``errors`` and ``answered_by`` grow with each chat.
+
+    ``budget_exceeded`` turns true at the first :class:`BudgetExceededError`:
+    from then on the run measures the spending cap, not the model.
+    """
 
     inner: ChatClient
     calls: list[Sequence[ChatMessage]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     answered_by: list[str] = field(default_factory=list)
     seconds: list[float] = field(default_factory=list)
+    budget_exceeded: bool = False
 
     @property
     def model(self) -> str:
@@ -39,6 +45,8 @@ class RecordingClient:
         max_tokens: int | None = None,
         response_format: Literal["text", "json_object"] = "text",
     ) -> str:
+        if self.budget_exceeded:
+            raise BudgetExceededError("spending cap reached earlier in this run")
         self.calls.append(tuple(messages))
         start = time.perf_counter()
         try:
@@ -50,6 +58,7 @@ class RecordingClient:
             )
         except Exception as exc:
             self.errors.append(type(exc).__name__)
+            self.budget_exceeded |= isinstance(exc, BudgetExceededError)
             raise
         finally:
             self.seconds.append(time.perf_counter() - start)

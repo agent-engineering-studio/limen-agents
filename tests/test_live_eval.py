@@ -11,6 +11,7 @@ from limen_agents.evals import live
 from limen_agents.evals.live import Thresholds, combine, run_live
 from limen_agents.evals.recording import RecordingClient
 from limen_agents.llm.base import ChatMessage
+from limen_agents.llm.budget import BudgetExceededError
 from limen_agents.llm.capabilities import Capabilities
 from limen_agents.llm.stub import StubChatClient
 
@@ -203,3 +204,38 @@ async def test_cli_prints_json(
     )
     out = capsys.readouterr().out
     assert '"verdict": "inconclusive"' in out
+
+
+@dataclass
+class OverBudget:
+    model: str = "claude-haiku-5-5"
+    calls: int = 0
+
+    async def chat(self, messages: Sequence[ChatMessage], **_: object) -> str:
+        self.calls += 1
+        raise BudgetExceededError("cap")
+
+
+async def test_the_spending_cap_stops_the_run_and_judges_nothing() -> None:
+    client = OverBudget()
+    report = await run_live(client)
+    assert client.calls == 1
+    assert report.budget_exceeded is True
+    assert report.verdict is None
+    assert report.gates
+    assert all(g.verdict is None for g in report.gates)
+    assert list(report.suites) == ["ground_truth"]
+
+
+async def test_a_pilot_runs_few_cases_and_a_cloud_run_has_no_g4() -> None:
+    report = await run_live(StubChatClient(default="not json"), cases_per_suite=2)
+    assert report.cases_per_suite == 2
+    assert all(m["cases"] == 2 for m in report.suites.values())
+    assert {g.gate for g in report.gates} == {"G2", "G3"}
+    assert report.verdict == "NO-GO"
+
+
+def test_pick_spreads_the_pilot() -> None:
+    assert live._pick(list(range(10)), 3) == [0, 3, 6]
+    assert live._pick([1, 2], 5) == [1, 2]
+    assert live._pick([1, 2], None) == [1, 2]

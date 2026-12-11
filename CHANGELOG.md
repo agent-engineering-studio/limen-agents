@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-11
+
+### Added
+
+- `run_live(..., cases_per_suite=n)`: a pilot of n cases spread over each
+  suite, the same subset for the model and its rules (`--cases` on the
+  command line). Each suite's `run_arm` takes `cases`.
+- A `BudgetExceededError` from the client stops the live check: no further
+  call, `budget_exceeded=True`, and every verdict `None` (not measured).
+- Without a probe and without `is_paid` (a run on a cloud model by choice)
+  the G4 gate is left out instead of being `inconclusive`.
+
 ## [0.9.0] - 2026-12-11
 
 ### Added
