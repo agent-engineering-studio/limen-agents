@@ -338,7 +338,7 @@ The four development suites (Ground Truth, reviewer, failure, knowledge) ship in
 - **G3**: precision, recall and F1 of the extraction against the rules with the gazetteer.
 - **G4**: the probe (JSON mode, tool calling) and any answer served by a paid model (cloud egress).
 
-The criteria (`Thresholds`: answered share 80 %, non-inferiority margin 0.05 on the quality against the rules, at most 10 % of calls in error) are fixed in the release, before any run. A number not measured is `None`, never 0. An unreachable endpoint (the probe's JSON step not measured) runs no suite and leaves every gate `inconclusive`; so does a suite whose calls mostly raised: that measures the infrastructure, not the model. The verdict enables nothing by itself.
+The criteria (`Thresholds`: answered share 80 %, non-inferiority margin 0.05 on the quality against the rules, at most 10 % of calls in error) are fixed in the release, before any run. A number not measured is `None`, never 0. An unreachable endpoint (the probe's JSON step not measured) runs no suite and leaves every gate `inconclusive`; so does a suite whose calls mostly raised: that measures the infrastructure, not the model. A `BudgetExceededError` stops the run and leaves every verdict `None` (not measured). `cases_per_suite=n` runs a pilot: n cases spread over each suite, the same for the model and its rules, so a weekly run on a paid model costs little. Without a probe and without `is_paid` (a run on a cloud model by choice) G4 is left out. The verdict enables nothing by itself.
 
 ```bash
 make eval-live ARGS="--base-url http://127.0.0.1:8091 --model qwen3.5-9b --paid fast-cloud,quality-cloud"

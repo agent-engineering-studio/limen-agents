@@ -231,9 +231,11 @@ def adversarial_answer(case: FiCase) -> tuple[dict[str, Any], frozenset[str]]:
     return answer, ids
 
 
-async def run_arm(arm: str, live: ChatClient | None = None) -> Score:
+async def run_arm(
+    arm: str, live: ChatClient | None = None, cases: Sequence[FiCase] = CASES
+) -> Score:
     score = Score()
-    for case in CASES:
+    for case in cases:
         trap_ids: frozenset[str] = frozenset()
         start = time.perf_counter()
         if arm == "rules":

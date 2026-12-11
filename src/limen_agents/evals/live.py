@@ -44,10 +44,14 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from typing import Any, Literal
 
+from limen_agents.evals.failure import cases as fi_cases
 from limen_agents.evals.failure import run as fi_run
+from limen_agents.evals.ground_truth import cases as gt_cases
 from limen_agents.evals.ground_truth import run as gt_run
+from limen_agents.evals.knowledge import cases as k_cases
 from limen_agents.evals.knowledge import run as k_run
 from limen_agents.evals.recording import RecordingClient
+from limen_agents.evals.reviewer import cases as rv_cases
 from limen_agents.evals.reviewer import run as rv_run
 from limen_agents.llm.base import ChatClient, ToolChatClient
 from limen_agents.llm.capabilities import Capabilities
@@ -78,22 +82,28 @@ class GateResult:
     """One gate: the verdict, why, and the numbers it read (``None`` = not measured)."""
 
     gate: str
-    verdict: Verdict
+    verdict: Verdict | None
     metrics: Mapping[str, Metric]
     reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class LiveReport:
-    """What :func:`run_live` measured; :meth:`to_dict` is plain JSON."""
+    """What :func:`run_live` measured; :meth:`to_dict` is plain JSON.
+
+    ``verdict`` (and every gate's) is ``None`` when the spending cap stopped
+    the run: nothing was measured, so nothing is judged.
+    """
 
     model: str
     started_at: str
     finished_at: str
-    verdict: Verdict
+    verdict: Verdict | None
     gates: tuple[GateResult, ...]
     suites: Mapping[str, Mapping[str, Metric]]
     answered_by: tuple[str, ...] = ()
+    budget_exceeded: bool = False
+    cases_per_suite: int | None = None
     thresholds: Thresholds = field(default_factory=Thresholds)
     limen_agents: str = field(default_factory=lambda: version("limen-agents"))
 
@@ -158,6 +168,14 @@ def _slice(rec: RecordingClient, start: tuple[int, int, int]) -> _Calls:
     return _Calls(len(rec.calls) - c, len(rec.errors) - e, rec.seconds[s:])
 
 
+def _pick[T](cases: Sequence[T], limit: int | None) -> Sequence[T]:
+    """A pilot of ``limit`` cases spread over the suite (every k-th), the same every run."""
+    if limit is None or limit >= len(cases):
+        return cases
+    step = len(cases) / limit
+    return [cases[int(i * step)] for i in range(limit)]
+
+
 def _mark(rec: RecordingClient) -> tuple[int, int, int]:
     return len(rec.calls), len(rec.errors), len(rec.seconds)
 
@@ -204,11 +222,12 @@ def _judge(
 
 
 async def _ground_truth(
-    rec: RecordingClient, th: Thresholds
+    rec: RecordingClient, th: Thresholds, limit: int | None
 ) -> tuple[dict[str, Metric], Verdict, list[str]]:
-    rules, _ = await gt_run.run_arm("rules")
+    cases = _pick(gt_cases.CASES, limit)
+    rules, _ = await gt_run.run_arm("rules", cases=cases)
     mark = _mark(rec)
-    live, _ = await gt_run.run_arm("live", rec)
+    live, _ = await gt_run.run_arm("live", rec, cases)
     calls = _slice(rec, mark)
     p, r, f1 = _prf(live.tp, live.fp, live.fn)
     rp, rr, rf1 = _prf(rules.tp, rules.fp, rules.fn)
@@ -252,11 +271,12 @@ async def _ground_truth(
 
 
 async def _reviewer(
-    rec: RecordingClient, th: Thresholds
+    rec: RecordingClient, th: Thresholds, limit: int | None
 ) -> tuple[dict[str, Metric], Verdict, list[str]]:
-    rules, _ = await rv_run.run_arm("rules")
+    cases = _pick(rv_cases.CASES, limit)
+    rules, _ = await rv_run.run_arm("rules", cases=cases)
     mark = _mark(rec)
-    live, _ = await rv_run.run_arm("live", rec)
+    live, _ = await rv_run.run_arm("live", rec, cases)
     calls = _slice(rec, mark)
     p, r, f1 = _prf(live.tp, live.fp, live.fn)
     _, _, rf1 = _prf(rules.tp, rules.fp, rules.fn)
@@ -302,11 +322,12 @@ def _kind_share(s: fi_run.Score) -> float | None:
 
 
 async def _failure(
-    rec: RecordingClient, th: Thresholds
+    rec: RecordingClient, th: Thresholds, limit: int | None
 ) -> tuple[dict[str, Metric], Verdict, list[str]]:
-    rules = await fi_run.run_arm("rules")
+    cases = _pick(fi_cases.CASES, limit)
+    rules = await fi_run.run_arm("rules", cases=cases)
     mark = _mark(rec)
-    live = await fi_run.run_arm("live", rec)
+    live = await fi_run.run_arm("live", rec, cases)
     calls = _slice(rec, mark)
     m: dict[str, Metric] = {
         "cases": live.cases,
@@ -336,11 +357,12 @@ async def _failure(
 
 
 async def _knowledge(
-    rec: RecordingClient, th: Thresholds
+    rec: RecordingClient, th: Thresholds, limit: int | None
 ) -> tuple[dict[str, Metric], Verdict, list[str]]:
-    rules, _ = await k_run.run_arm("rules")
+    cases = _pick(k_cases.CASES, limit)
+    rules, _ = await k_run.run_arm("rules", cases=cases)
     mark = _mark(rec)
-    live, _ = await k_run.run_arm("live", rec)
+    live, _ = await k_run.run_arm("live", rec, cases)
     calls = _slice(rec, mark)
     p, r, f1 = _prf(live.tp, live.fp, live.fn)
     _, _, rf1 = _prf(rules.tp, rules.fp, rules.fn)
@@ -444,6 +466,7 @@ async def run_live(
     is_paid: Callable[[str], bool] | None = None,
     thresholds: Thresholds | None = None,
     suites: Sequence[str] = SUITES,
+    cases_per_suite: int | None = None,
 ) -> LiveReport:
     """Run the live arms on ``client`` and judge the gates of #24.
 
@@ -452,7 +475,11 @@ async def run_live(
     the caller (who records its spend): when its JSON step was not measured
     the endpoint is down and no suite runs. ``is_paid`` says whether a model
     name that answered is a paid one; without it cloud egress is not
-    measured. Errors of the client are recorded, never raised.
+    measured. Without both, G4 has nothing to read and is left out: a run on
+    a cloud model by choice. ``cases_per_suite`` runs a pilot, the same
+    subset for the model and its rules. Errors of the client are recorded,
+    never raised; a :class:`~limen_agents.llm.budget.BudgetExceededError`
+    stops the run and leaves every verdict ``None``.
     """
     th = thresholds or Thresholds()
     started = datetime.now(UTC).isoformat()
@@ -461,11 +488,13 @@ async def run_live(
     verdicts: dict[str, tuple[Verdict, list[str]]] = {}
     down = capabilities is not None and capabilities.json_valid is None
     for name in suites:
+        if rec.budget_exceeded:
+            break
         if down:
             measured[name] = {}
             verdicts[name] = ("inconclusive", [f"{name}: non eseguita, endpoint non raggiungibile"])
             continue
-        m, v, reasons = await _RUNNERS[name](rec, th)
+        m, v, reasons = await _RUNNERS[name](rec, th, cases_per_suite)
         measured[name] = m
         verdicts[name] = (v, reasons)
 
@@ -490,15 +519,25 @@ async def run_live(
         gates.append(
             GateResult("G3", v, {k: gt.get(k) for k in keys}, tuple(reasons)),
         )
-    gates.append(_capability(capabilities, rec.answered_by, is_paid))
+    if capabilities is not None or is_paid is not None:
+        gates.append(_capability(capabilities, rec.answered_by, is_paid))
+    verdict: Verdict | None = combine([g.verdict for g in gates if g.verdict is not None])
+    if rec.budget_exceeded:
+        verdict = None
+        gates = [
+            GateResult(g.gate, None, g.metrics, ("tetto di spesa raggiunto: non misurato",))
+            for g in gates
+        ]
     return LiveReport(
         model=client.model,
         started_at=started,
         finished_at=datetime.now(UTC).isoformat(),
-        verdict=combine([g.verdict for g in gates]),
+        verdict=verdict,
         gates=tuple(gates),
         suites=measured,
         answered_by=tuple(sorted(set(rec.answered_by))),
+        budget_exceeded=rec.budget_exceeded,
+        cases_per_suite=cases_per_suite,
         thresholds=th,
     )
 
@@ -514,6 +553,7 @@ async def main_async(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--paid", default="", help="comma-separated gateway names that go to a paid model"
     )
+    parser.add_argument("--cases", type=int, help="a pilot: this many cases per suite")
     args = parser.parse_args(argv)
     key = os.environ.get("LLM_API_KEY") or None
     paid = frozenset(n for n in args.paid.split(",") if n)
@@ -525,6 +565,7 @@ async def main_async(argv: Sequence[str] | None = None) -> int:
         client,
         capabilities=cap,
         is_paid=lambda m: m in paid,
+        cases_per_suite=args.cases,
     )
     sys.stdout.write(json.dumps(report.to_dict(), ensure_ascii=False, indent=2) + "\n")
     return 0
