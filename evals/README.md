@@ -1,5 +1,9 @@
 # Agent eval: Claude on the Limen MCP server
 
+(The event-extraction eval of #16 is a separate one, in
+[`ground_truth/`](ground_truth/run.py): `make eval-ground-truth`, offline;
+its report is in `docs/ground-truth-eval.md`.)
+
 Does an assistant connected to the project's one MCP server answer people's
 questions right? 31 questions ([CASES.md](CASES.md)), in Italian and English,
 on the ISPRA IdroGEO data: hazard and exposure of an area, rankings, IFFI

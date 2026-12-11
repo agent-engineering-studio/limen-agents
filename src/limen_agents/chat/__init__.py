@@ -9,7 +9,8 @@
 * :class:`FaithfulnessReviewer` — a second model judging a story against its
   data (Anthropic Message Batches);
 * :class:`EventExtractor` — the events the press headlines tell (Anthropic
-  Message Batches);
+  Message Batches), and :class:`ChatEventExtractor`, the same on any chat
+  client with every event's words checked (:mod:`limen_agents.ground_truth`);
 * :func:`rephrase_data_quality` — the data-quality summary in words.
 
 All of them are **non-authoritative**: they only reformulate. They never
@@ -23,7 +24,12 @@ and the extractor also need ``providers``.
 
 from limen_agents.chat.briefing import BriefingAgent
 from limen_agents.chat.data_quality import rephrase_data_quality
-from limen_agents.chat.event_extractor import EventExtractor, ExtractedEvent, Headline
+from limen_agents.chat.event_extractor import (
+    ChatEventExtractor,
+    EventExtractor,
+    ExtractedEvent,
+    Headline,
+)
 from limen_agents.chat.faithfulness import FaithfulnessReviewer, Review, Verdict
 from limen_agents.chat.registry import PROMPT_PACKAGE, has_narrative, prompt_file
 from limen_agents.chat.risk_analyst import AnalystRun, RiskAnalysis, RiskAnalystAgent
@@ -33,6 +39,7 @@ __all__ = [
     "PROMPT_PACKAGE",
     "AnalystRun",
     "BriefingAgent",
+    "ChatEventExtractor",
     "EventExtractor",
     "ExtractedEvent",
     "FaithfulnessReviewer",

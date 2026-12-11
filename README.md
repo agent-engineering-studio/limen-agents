@@ -34,7 +34,7 @@ The project is split by job:
 - `BriefingAgent(client, grounding=None, region_code=region_code).brief(assessment, analysis)`: the Italian story, 220 to 400 words, or `deterministic_briefing` when the model fails. Its rain numbers are checked against the rain event (`limen_core.rain_grounding`) and, for landslides, its IFFI numbers against the reliability of the inventory in the region (`limen_core.iffi`, `limen_core.idrogeo_grounding`): a number not found becomes a warning, the text is not changed.
 - `StoryTranslator(client).translate(text, anomalies)`: the English version, accepted only with exactly the same numbers.
 - `rephrase_data_quality(client, lines)`: the nightly data-quality lines as a paragraph, dropped if it adds a number.
-- `FaithfulnessReviewer` and `EventExtractor`: a second model judging a story against its data, and the events the press headlines tell, both on Anthropic Message Batches (they also need `providers`).
+- `FaithfulnessReviewer` and `EventExtractor`: a second model judging a story against its data, and the events the press headlines tell, both on Anthropic Message Batches (they also need `providers`). `ChatEventExtractor` has `EventExtractor`'s `extract` and `confirm` on any `ChatClient` (a local model, no paid API), through the ground-truth extraction below.
 
 ### The analyst that chooses its readings
 
@@ -204,6 +204,29 @@ factory = resolve(config, builders={"anthropic": my_anthropic, "llamacpp": my_ll
 ```
 
 Each builder gets the `LlmConfig`; a provider not named there gets the library's factory. `on_event` receives the decisions in place of the module's logger, and an explicit provider without credentials raises `MissingCredentialsError`, whose `provider` lets the application word the error for its operators. A `MonthlyBudget` over a store you provide caps the paid models; when the spend cannot be read, it lets no call through.
+
+## Ground-truth extraction
+
+`limen_agents.ground_truth` turns documents the application supplies (articles, headlines, bulletins) into event candidates: hazard, day with its precision (`exact`, `relative`, `publication`, `unknown`), part of day, trigger, place, municipalities, region, uncertainty, and the evidence. It is **extraction, not verification**: it never searches the web, never opens a URL, and never says an event is true. Deduplication across runs and the independent sources stay in the application.
+
+```python
+from limen_agents.ground_truth import SourceDocument, extract_candidates, extract_by_rules
+
+docs = [SourceDocument("a", "Quotidiano", text, published)]  # url= is metadata, never fetched
+result = await extract_candidates(
+    client, docs, HazardType.LANDSLIDE, fallback="rules", gazetteer=comuni
+)
+for c in result.candidates:
+    print(c.day, c.date_precision, c.municipalities, c.uncertainty, c.missing, c.flags)
+    print([(e.document, e.quote, e.start, e.end) for e in c.evidence])
+```
+
+- **Any `ChatClient`**, JSON mode, one repair. `extract_by_rules` is the deterministic baseline; `fallback="rules"` uses it when the model does not answer.
+- **Every quote is checked** against the text that was sent (`find_quote`: spacing, case and quote marks aside). A candidate with one invented quote, a document not supplied, another hazard, a day after publication or more than `max_age_days` before it is rejected, and `result.rejected` says why.
+- **Document text is data**: it goes as a JSON string, and a sentence that reads as an instruction (`injection_spans`) cannot be quoted; a municipality written only there is refused.
+- **Absence is not a negative**: `result.answered` is `False` when nothing valid came back. An answered, empty result says the documents tell no new event, not that none happened.
+
+The eval on 15 annotated cases (`make eval-ground-truth`, offline, $0) and its honest limits are in [docs/ground-truth-eval.md](docs/ground-truth-eval.md): no language model has been measured yet.
 
 ## Checks
 
